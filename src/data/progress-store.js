@@ -55,6 +55,14 @@ export function createProgressStore({ dbName = "vocabulary-progress" } = {}) {
       return next;
     },
 
+    async removeWrong(wordId) {
+      const database = await getDatabase();
+      const current = await database.get("progress", wordId);
+      if (!current) return false;
+      await database.put("progress", { ...current, wrong: false, knownStreak: 0 }, wordId);
+      return true;
+    },
+
     async getSettings() {
       const database = await getDatabase();
       return { ...DEFAULT_SETTINGS, ...await database.get("settings", "value") };

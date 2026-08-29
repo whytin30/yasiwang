@@ -39,4 +39,12 @@ describe("progress store", () => {
     expect(await store.getAllProgress()).toEqual({});
     expect(await store.getDailyStats()).toEqual({});
   });
+
+  it("removes a word from the wrong collection without changing its stage", async () => {
+    const store = makeStore();
+    await store.init();
+    await store.rate("w-hotel", "forgot", 1000);
+    await store.removeWrong("w-hotel");
+    expect((await store.getAllProgress())["w-hotel"]).toMatchObject({ stage: 0, wrong: false, knownStreak: 0 });
+  });
 });

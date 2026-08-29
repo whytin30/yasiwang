@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "catalog": "node scripts/build-word-catalog.mjs",
-    "build": "pnpm catalog && vite build",
+    "build": "vite build",
+    "build:catalog": "pnpm catalog && vite build",
     "test": "vitest",
     "test:run": "vitest run",
     "preview": "vite preview"

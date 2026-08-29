@@ -1,0 +1,34 @@
+import { describe, expect, it } from "vitest";
+import { createSpeechService } from "../src/services/speech-service.js";
+
+function fakeSynthesis(voices) {
+  return {
+    spoken: [],
+    cancelled: 0,
+    getVoices: () => voices,
+    speak(utterance) { this.spoken.push(utterance); },
+    cancel() { this.cancelled += 1; },
+    addEventListener() {},
+  };
+}
+
+describe("speech service", () => {
+  it("prefers a British voice and stops earlier speech", () => {
+    const british = { name: "Daniel", lang: "en-GB" };
+    const synthesis = fakeSynthesis([{ name: "Samantha", lang: "en-US" }, british]);
+    const service = createSpeechService(synthesis, class { constructor(text) { this.text = text; } });
+    service.speak("hotel", { rate: 0.8 });
+    expect(synthesis.cancelled).toBe(1);
+    expect(synthesis.spoken[0]).toMatchObject({ text: "hotel", voice: british, lang: "en-GB", rate: 0.8 });
+    expect(service.getStatus()).toMatchObject({ available: true, fallback: false });
+  });
+
+  it("uses an English fallback and reports unavailable speech", () => {
+    const american = { name: "Samantha", lang: "en-US" };
+    const synthesis = fakeSynthesis([american]);
+    const service = createSpeechService(synthesis, class { constructor(text) { this.text = text; } });
+    service.speak("town");
+    expect(service.getStatus()).toMatchObject({ available: true, fallback: true });
+    expect(createSpeechService(null, null).getStatus()).toMatchObject({ available: false });
+  });
+});
