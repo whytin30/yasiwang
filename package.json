@@ -1,0 +1,24 @@
+{
+  "name": "jian19-vocabulary-pwa",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "catalog": "node scripts/build-word-catalog.mjs",
+    "build": "pnpm catalog && vite build",
+    "test": "vitest",
+    "test:run": "vitest run",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "idb": "^8.0.3"
+  },
+  "devDependencies": {
+    "fake-indexeddb": "^6.2.5",
+    "vite": "^8.2.2",
+    "vite-plugin-pwa": "^1.3.0",
+    "vitest": "^4.1.11",
+    "xlsx": "^0.18.5"
+  }
+}
