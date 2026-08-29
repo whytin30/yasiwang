@@ -12,6 +12,9 @@ importers:
         specifier: ^8.0.3
         version: 8.0.3
     devDependencies:
+      '@openai/sites-vite-plugin':
+        specifier: ^0.2.0
+        version: 0.2.0(vite@8.2.2(terser@5.51.2))
       fake-indexeddb:
         specifier: ^6.2.5
         version: 6.2.5
@@ -566,6 +569,12 @@ packages:
     cpu: [x64]
     os: [linux]
     libc: [glibc]
+
+  '@openai/sites-vite-plugin@0.2.0':
+    resolution: {integrity: sha512-4ThLMW9eaf2gd+SqBwHmqBONKBAbQ2BuOFev7mHq7Y2W5mm/rfVJOSjcgQIsY2PqdXxXNZ4Yd0+s0DlSUYehag==}
+    engines: {node: '>=22.13.0'}
+    peerDependencies:
+      vite: ^8.0.0
 
   '@oxc-project/types@0.147.0':
     resolution: {integrity: sha512-IJ3s6ltHLp45S0bh7phkX+gJO7A1Wuz2EaqpAhb8WjqDwbzMiWKHhyyT42tskaWjEYXtHtVCPpnBJVT9+dcRLg==}
@@ -2738,6 +2747,10 @@ snapshots:
 
   '@napi-rs/lzma-linux-x64-gnu@1.5.1':
     optional: true
+
+  '@openai/sites-vite-plugin@0.2.0(vite@8.2.2(terser@5.51.2))':
+    dependencies:
+      vite: 8.2.2(terser@5.51.2)
 
   '@oxc-project/types@0.147.0': {}
 
