@@ -1,0 +1,16 @@
+{
+  "name": "听见单词 · IELTS 背诵",
+  "short_name": "听见单词",
+  "description": "听英式发音、翻面回忆并按遗忘曲线复习。",
+  "lang": "zh-CN",
+  "start_url": "/pwa/index.html",
+  "scope": "/pwa/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#eef3ef",
+  "theme_color": "#123c4a",
+  "icons": [
+    { "src": "/pwa/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/pwa/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
