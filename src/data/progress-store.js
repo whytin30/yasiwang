@@ -1,7 +1,7 @@
 import { openDB } from "idb";
 import { rateProgress } from "../domain/scheduler.js";
 
-const DEFAULT_SETTINGS = Object.freeze({ autoplay: true, speechRate: 0.9 });
+const DEFAULT_SETTINGS = Object.freeze({ autoplay: true, speechRate: 0.9, voiceId: "" });
 
 function localDay(timestamp) {
   const date = new Date(timestamp);

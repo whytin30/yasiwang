@@ -20,8 +20,8 @@ describe("progress store", () => {
     await store.init();
     await store.rate("w-hotel", "forgot", 1000);
     await store.saveSettings({ autoplay: false });
-    await store.saveSettings({ speechRate: 0.8 });
-    expect(await store.getSettings()).toMatchObject({ autoplay: false, speechRate: 0.8 });
+    await store.saveSettings({ speechRate: 0.8, voiceId: "com.apple.voice.samantha" });
+    expect(await store.getSettings()).toMatchObject({ autoplay: false, speechRate: 0.8, voiceId: "com.apple.voice.samantha" });
     expect((await store.getAllProgress())["w-hotel"].wrong).toBe(true);
   });
 

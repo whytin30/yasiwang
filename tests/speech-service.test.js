@@ -42,4 +42,22 @@ describe("speech service", () => {
     expect(service.getStatus()).toMatchObject({ available: true, fallback: true });
     expect(createSpeechService(null, null).getStatus()).toMatchObject({ available: false });
   });
+
+  it("lists English voices with British voices first and honors a chosen voice", () => {
+    const daniel = { name: "Daniel", lang: "en-GB", voiceURI: "daniel" };
+    const serena = { name: "Serena", lang: "en-GB", voiceURI: "serena" };
+    const samantha = { name: "Samantha", lang: "en-US", voiceURI: "samantha" };
+    const synthesis = fakeSynthesis([
+      samantha,
+      { name: "Ting-Ting", lang: "zh-CN", voiceURI: "ting-ting" },
+      daniel,
+      serena,
+    ]);
+    const service = createSpeechService(synthesis, class { constructor(text) { this.text = text; } });
+
+    expect(service.getVoices?.().map(({ id }) => id)).toEqual(["serena", "daniel", "samantha"]);
+    service.speak("hotel", { voiceId: "samantha" });
+
+    expect(synthesis.spoken[0].voice).toBe(samantha);
+  });
 });

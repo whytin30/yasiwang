@@ -75,8 +75,10 @@ async function bootstrap(root) {
     } else if (currentRoute === "stats") {
       renderStats(page, { catalog, progress, dailyStats });
     } else {
+      speech.loadVoices();
       renderSettings(page, settings, {
         async save(patch) { settings = await store.saveSettings(patch); renderCurrentRoute(); },
+        previewVoice(voiceId) { speech.speak("vocabulary", { rate: settings.speechRate, voiceId }); },
         async exportBackup() {
           const snapshot = { progress, settings, dailyStats, meta: await store.getMeta() };
           await shareBackup(createBackup(snapshot, { catalogVersion: catalog.version, listIds: catalog.lists.map((list) => list.id) }));
@@ -98,7 +100,7 @@ async function bootstrap(root) {
           [progress, settings, dailyStats] = await Promise.all([store.getAllProgress(), store.getSettings(), store.getDailyStats()]);
           renderCurrentRoute();
         },
-      });
+      }, speech.getVoices());
     }
   }
 
@@ -113,7 +115,7 @@ async function bootstrap(root) {
     const word = catalog.words[study.ids[study.index]];
     renderStudy(page, { word, revealed: study.revealed, index: study.index, total: study.ids.length }, {
       exit() { setRoute(currentRoute); },
-      replay() { speech.speak(word.word, { rate: settings.speechRate }); },
+      replay() { speech.speak(word.word, { rate: settings.speechRate, voiceId: settings.voiceId }); },
       reveal() { study.revealed = true; showStudy(false); },
       async rate(rating) {
         progress[word.id] = await store.rate(word.id, rating);
@@ -130,10 +132,11 @@ async function bootstrap(root) {
         showStudy(settings.autoplay);
       },
     });
-    if (shouldSpeak && settings.autoplay) speech.speak(word.word, { rate: settings.speechRate });
+    if (shouldSpeak && settings.autoplay) speech.speak(word.word, { rate: settings.speechRate, voiceId: settings.voiceId });
   }
 
   root.querySelectorAll("[data-route]").forEach((button) => button.addEventListener("click", () => setRoute(button.dataset.route)));
+  speech.onVoicesChanged(() => { if (currentRoute === "settings" && !study) renderCurrentRoute(); });
   renderCurrentRoute();
 }
 

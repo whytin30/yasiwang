@@ -23,31 +23,60 @@ function preferredBritishFemale(voices) {
     .sort((left, right) => right.score - left.score)[0]?.voice;
 }
 
+function voiceId(voice) {
+  return voice.voiceURI || `${voice.name}|${voice.lang}`;
+}
+
+function englishVoices(voices) {
+  return voices
+    .filter((voice) => voice.lang?.toLowerCase().startsWith("en"))
+    .sort((left, right) => {
+      const leftPreferred = preferredBritishFemale([left]) ? 0 : left.lang?.toLowerCase() === "en-gb" ? 1 : 2;
+      const rightPreferred = preferredBritishFemale([right]) ? 0 : right.lang?.toLowerCase() === "en-gb" ? 1 : 2;
+      return leftPreferred - rightPreferred || left.name.localeCompare(right.name);
+    });
+}
+
 export function createSpeechService(
   synthesis = typeof window !== "undefined" ? window.speechSynthesis : null,
   Utterance = typeof window !== "undefined" ? window.SpeechSynthesisUtterance : null,
 ) {
   let status = { available: Boolean(synthesis && Utterance), fallback: false };
+  const listeners = new Set();
 
-  function selectVoice() {
+  function selectVoice(selectedId = "") {
     const voices = synthesis?.getVoices?.() ?? [];
-    const british = preferredBritishFemale(voices)
-      ?? voices.find((voice) => voice.lang?.toLowerCase() === "en-gb");
-    const english = british ?? voices.find((voice) => voice.lang?.toLowerCase().startsWith("en"));
-    status = { available: Boolean(synthesis && Utterance), fallback: Boolean(english && !british) };
-    return english;
+    const selected = selectedId ? voices.find((voice) => voiceId(voice) === selectedId) : null;
+    const british = preferredBritishFemale(voices) ?? voices.find((voice) => voice.lang?.toLowerCase() === "en-gb");
+    const voice = selected ?? british ?? voices.find((item) => item.lang?.toLowerCase().startsWith("en"));
+    status = { available: Boolean(synthesis && Utterance), fallback: Boolean(voice && voice.lang?.toLowerCase() !== "en-gb") };
+    return voice;
   }
 
-  synthesis?.addEventListener?.("voiceschanged", selectVoice);
+  synthesis?.addEventListener?.("voiceschanged", () => {
+    selectVoice();
+    listeners.forEach((listener) => listener());
+  });
 
   return {
     loadVoices: selectVoice,
-    speak(text, { rate = 0.9 } = {}) {
+    getVoices() {
+      return englishVoices(synthesis?.getVoices?.() ?? []).map((voice) => ({
+        id: voiceId(voice),
+        name: voice.name,
+        lang: voice.lang,
+      }));
+    },
+    onVoicesChanged(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    speak(text, { rate = 0.9, voiceId: selectedId = "" } = {}) {
       if (!synthesis || !Utterance || !String(text).trim()) {
         status = { available: false, fallback: false };
         return false;
       }
-      const voice = selectVoice();
+      const voice = selectVoice(selectedId);
       const utterance = new Utterance(String(text));
       utterance.lang = voice?.lang || "en-GB";
       utterance.voice = voice ?? null;

@@ -5,7 +5,7 @@ export function renderStudy(container, { word, revealed, index, total }, actions
   const model = studyCardModel(word, revealed);
   container.innerHTML = `
     <section class="study-screen">
-      <div class="study-toolbar"><button class="icon-button" data-exit aria-label="退出学习">×</button><span>${index + 1} / ${total}</span><button class="icon-button" data-replay aria-label="重新播放">◉</button></div>
+      <div class="study-toolbar"><button class="icon-button" data-exit aria-label="退出学习">×</button><span>${index + 1} / ${total}</span><span class="toolbar-spacer" aria-hidden="true"></span></div>
       <div class="study-progress"><i style="width:${((index + 1) / total) * 100}%"></i></div>
       <button class="word-card ${revealed ? "revealed" : ""}" data-reveal ${revealed ? "disabled" : ""}>
         ${revealed ? `
@@ -14,6 +14,7 @@ export function renderStudy(container, { word, revealed, index, total }, actions
           <span class="answer-definition">${escapeHtml(model.definition)}</span>` : `
           <span class="sound-orbit">◉</span><span class="listen-label">先听发音</span><span class="tap-label">点击卡片查看答案</span>`}
       </button>
+      <button class="replay-button" data-replay type="button">🔊 再听一次</button>
       ${revealed ? `<div class="rating-grid">
         <button class="rating forgot" data-rating="forgot"><b>忘记</b><span>5 分钟后</span></button>
         <button class="rating fuzzy" data-rating="fuzzy"><b>模糊</b><span>缩短间隔</span></button>
