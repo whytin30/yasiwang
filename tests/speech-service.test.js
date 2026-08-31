@@ -13,6 +13,17 @@ function fakeSynthesis(voices) {
 }
 
 describe("speech service", () => {
+  it("prefers a British female voice even when a male voice is listed first", () => {
+    const male = { name: "Daniel", lang: "en-GB", localService: true };
+    const female = { name: "Serena", lang: "en-GB", localService: true };
+    const synthesis = fakeSynthesis([male, female]);
+    const service = createSpeechService(synthesis, class { constructor(text) { this.text = text; } });
+
+    service.speak("vocabulary");
+
+    expect(synthesis.spoken[0].voice).toBe(female);
+  });
+
   it("prefers a British voice and stops earlier speech", () => {
     const british = { name: "Daniel", lang: "en-GB" };
     const synthesis = fakeSynthesis([{ name: "Samantha", lang: "en-US" }, british]);
