@@ -8,6 +8,7 @@
     "dev:pwa": "vite --config vite.pwa.config.js",
     "catalog": "node scripts/build-word-catalog.mjs",
     "build:pwa": "vite build --config vite.pwa.config.js",
+    "build:pages": "vite build --config vite.pages.config.js",
     "build": "pnpm build:pwa && vinext build",
     "build:catalog": "pnpm catalog && pnpm build",
     "test": "vitest",

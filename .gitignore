@@ -1,6 +1,7 @@
 .worktrees/
 node_modules/
 dist/
+dist-pages/
 public/pwa/
 .vite/
 coverage/
