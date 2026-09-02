@@ -1,4 +1,4 @@
-const FORMAT_VERSION = 1;
+const FORMAT_VERSION = 2;
 
 export function createBackup(snapshot, catalogMeta, now = Date.now()) {
   return {
@@ -7,6 +7,7 @@ export function createBackup(snapshot, catalogMeta, now = Date.now()) {
     listIds: [...catalogMeta.listIds],
     exportedAt: new Date(now).toISOString(),
     progress: structuredClone(snapshot.progress ?? {}),
+    wordFlags: structuredClone(snapshot.wordFlags ?? {}),
     settings: structuredClone(snapshot.settings ?? {}),
     dailyStats: structuredClone(snapshot.dailyStats ?? {}),
     meta: structuredClone(snapshot.meta ?? {}),
@@ -14,13 +15,18 @@ export function createBackup(snapshot, catalogMeta, now = Date.now()) {
 }
 
 export function validateBackup(value, catalog) {
-  if (!value || typeof value !== "object" || value.formatVersion !== FORMAT_VERSION) {
+  if (!value || typeof value !== "object" || ![1, FORMAT_VERSION].includes(value.formatVersion)) {
     throw new Error("Unsupported backup format");
   }
-  if (!value.progress || typeof value.progress !== "object" || Array.isArray(value.progress)) {
+  const data = structuredClone(value);
+  if (data.formatVersion === 1) data.wordFlags = {};
+  if (!data.progress || typeof data.progress !== "object" || Array.isArray(data.progress)) {
     throw new Error("Backup progress is missing");
   }
-  for (const [wordId, progress] of Object.entries(value.progress)) {
+  if (!data.wordFlags || typeof data.wordFlags !== "object" || Array.isArray(data.wordFlags)) {
+    throw new Error("Backup word flags are missing");
+  }
+  for (const [wordId, progress] of Object.entries(data.progress)) {
     if (!progress || !Number.isInteger(progress.stage) || progress.stage < 0 || progress.stage > 9) {
       throw new Error(`Invalid stage for ${wordId}`);
     }
@@ -28,15 +34,24 @@ export function validateBackup(value, catalog) {
       if (progress[key] !== undefined && !Number.isFinite(progress[key])) throw new Error(`Invalid timestamp for ${wordId}`);
     }
   }
-  const backupIds = Object.keys(value.progress);
+  for (const [wordId, flags] of Object.entries(data.wordFlags)) {
+    if (!flags || typeof flags !== "object" || Array.isArray(flags)) throw new Error(`Invalid flags for ${wordId}`);
+    for (const key of ["starred", "excluded"]) {
+      if (typeof flags[key] !== "boolean") throw new Error(`Invalid ${key} for ${wordId}`);
+    }
+    if (flags.excludedAt !== null && !Number.isFinite(flags.excludedAt)) {
+      throw new Error(`Invalid excludedAt for ${wordId}`);
+    }
+  }
+  const backupIds = [...new Set([...Object.keys(data.progress), ...Object.keys(data.wordFlags)])];
   const catalogIds = Object.keys(catalog.words);
   const matchedWordCount = backupIds.filter((id) => catalog.words[id]).length;
   return {
-    data: value,
+    data,
     matchedWordCount,
     missingWordCount: backupIds.length - matchedWordCount,
-    newCatalogWordCount: catalogIds.filter((id) => !value.progress[id]).length,
-    catalogVersionMatches: value.catalogVersion === catalog.version,
+    newCatalogWordCount: catalogIds.filter((id) => !data.progress[id] && !data.wordFlags[id]).length,
+    catalogVersionMatches: data.catalogVersion === catalog.version,
   };
 }
 
@@ -61,6 +76,7 @@ export async function restoreBackup(store, validatedBackup) {
   const data = validatedBackup.data ?? validatedBackup;
   await store.replaceFromBackup({
     progress: data.progress,
+    wordFlags: data.wordFlags ?? {},
     settings: data.settings ?? {},
     dailyStats: data.dailyStats ?? {},
     meta: data.meta ?? {},
