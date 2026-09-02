@@ -29,6 +29,19 @@ describe("session builder", () => {
       .toEqual(["due-wrong", "due-normal", "other-due"]);
   });
 
+  it("filters mastered words from list and global review queues without changing active ordering", () => {
+    const wordFlagsById = {
+      "due-wrong": { starred: false, excluded: true },
+      "new-b": { starred: false, excluded: true },
+      "due-normal": { starred: true, excluded: false },
+    };
+
+    expect(buildSession({ catalog, progressById, wordFlagsById, listId: "3.2", newCount: 2, now, rng: () => 0.5 }))
+      .toEqual(["due-normal", "new-a"]);
+    expect(buildSession({ catalog, progressById, wordFlagsById, listId: null, newCount: 2, now, rng: () => 0.5 }))
+      .toEqual(["due-normal", "other-due"]);
+  });
+
   it("clamps an invalid new count and rejects an unknown list", () => {
     expect(buildSession({ catalog, progressById, listId: "3.2", newCount: -4, now })).toHaveLength(2);
     expect(() => buildSession({ catalog, progressById, listId: "missing", newCount: 1, now })).toThrow("Unknown list");

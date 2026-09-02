@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { buildStatsModel, buildWrongRows, summarizeLists, studyCardModel } from "../src/ui/view-models.js";
+import {
+  buildMasteredRows,
+  buildStarredRows,
+  buildStatsModel,
+  buildWrongRows,
+  summarizeLists,
+  studyCardModel,
+} from "../src/ui/view-models.js";
 
 const now = Date.UTC(2026, 7, 29);
 const catalog = {
@@ -20,7 +27,7 @@ const progress = {
 
 describe("view models", () => {
   it("summarizes list totals, learned words, due words, and completion", () => {
-    expect(summarizeLists(catalog, progress, now)).toEqual([
+    expect(summarizeLists(catalog, progress, undefined, now)).toEqual([
       expect.objectContaining({ id: "3.2", total: 2, learned: 2, due: 1, completion: 100 }),
       expect.objectContaining({ id: "3.3-1", total: 2, learned: 1, due: 0, completion: 50 }),
     ]);
@@ -34,9 +41,40 @@ describe("view models", () => {
   });
 
   it("builds one global wrong row with all source lists", () => {
-    expect(buildWrongRows(catalog, progress, now)).toEqual([
+    expect(buildWrongRows(catalog, progress, undefined, now)).toEqual([
       expect.objectContaining({ id: "a", word: "hotel", listIds: ["3.2"], due: true }),
     ]);
+  });
+
+  it("removes mastered words from due and wrong collection counts", () => {
+    const wordFlagsById = { a: { starred: true, excluded: true } };
+
+    expect(summarizeLists(catalog, progress, wordFlagsById, now)[0]).toMatchObject({ due: 0 });
+    expect(buildWrongRows(catalog, progress, wordFlagsById, now)).toEqual([]);
+  });
+
+  it("keeps mastered starred rows visible but excludes them from starred practice", () => {
+    const wordFlagsById = {
+      a: { starred: true, excluded: true },
+      b: { starred: true, excluded: false },
+    };
+
+    expect(buildStarredRows(catalog, progress, wordFlagsById, now)).toEqual({
+      rows: [
+        { id: "a", word: "hotel", definition: "\u9152\u5e97", phonetic: "h\u0259\u028a\u02c8tel", starred: true, excluded: true, due: true },
+        { id: "b", word: "62126611", definition: "", phonetic: "", starred: true, excluded: false, due: false },
+      ],
+      practiceIds: ["b"],
+    });
+  });
+
+  it("finds mastered words by English or Chinese text", () => {
+    const wordFlagsById = { a: { starred: false, excluded: true } };
+
+    expect(buildMasteredRows(catalog, progress, wordFlagsById, "HOT")).toEqual([
+      { id: "a", word: "hotel", definition: "\u9152\u5e97", phonetic: "h\u0259\u028a\u02c8tel", starred: false, excluded: true, due: true },
+    ]);
+    expect(buildMasteredRows(catalog, progress, wordFlagsById, "\u9152\u5e97")).toHaveLength(1);
   });
 
   it("builds stage totals and seven calendar days with zero-filled gaps", () => {

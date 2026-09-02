@@ -1,15 +1,17 @@
 import { isDue } from "../domain/scheduler.js";
+import { isActiveWord } from "../domain/session-builder.js";
 
-export function summarizeLists(catalog, progressById, now = Date.now()) {
+export function summarizeLists(catalog, progressById, wordFlagsById = {}, now = Date.now()) {
   return catalog.lists.map((list) => {
-    const records = list.wordIds.map((id) => progressById[id]);
+    const scopeIds = list.wordIds.filter((id) => isActiveWord(id, wordFlagsById));
+    const records = scopeIds.map((id) => progressById[id]);
     const learned = records.filter(Boolean).length;
     return {
       ...list,
-      total: list.wordIds.length,
+      total: scopeIds.length,
       learned,
       due: records.filter((record) => isDue(record, now)).length,
-      completion: list.wordIds.length ? Math.round((learned / list.wordIds.length) * 100) : 0,
+      completion: scopeIds.length ? Math.round((learned / scopeIds.length) * 100) : 0,
     };
   });
 }
@@ -24,9 +26,9 @@ export function studyCardModel(word, revealed) {
   };
 }
 
-export function buildWrongRows(catalog, progressById, now = Date.now()) {
+export function buildWrongRows(catalog, progressById, wordFlagsById = {}, now = Date.now()) {
   return Object.entries(progressById)
-    .filter(([, progress]) => progress.wrong)
+    .filter(([id, progress]) => progress.wrong && isActiveWord(id, wordFlagsById))
     .map(([id, progress]) => ({
       ...catalog.words[id],
       id,
@@ -35,6 +37,36 @@ export function buildWrongRows(catalog, progressById, now = Date.now()) {
     }))
     .filter((row) => row.word)
     .sort((a, b) => Number(b.due) - Number(a.due) || a.word.localeCompare(b.word));
+}
+
+function collectionRow(id, word, progress, flags, now) {
+  return {
+    id,
+    word: word.word,
+    definition: word.definition || "",
+    phonetic: word.phonetic || "",
+    starred: flags.starred === true,
+    excluded: flags.excluded === true,
+    due: isDue(progress, now),
+  };
+}
+
+export function buildStarredRows(catalog, progressById, wordFlagsById, now = Date.now()) {
+  const rows = Object.entries(catalog.words)
+    .filter(([id]) => wordFlagsById[id]?.starred === true)
+    .map(([id, word]) => collectionRow(id, word, progressById[id], wordFlagsById[id], now));
+  return {
+    rows,
+    practiceIds: rows.filter((row) => !row.excluded).map((row) => row.id),
+  };
+}
+
+export function buildMasteredRows(catalog, progressById, wordFlagsById, query = "") {
+  const needle = String(query).trim().toLocaleLowerCase();
+  return Object.entries(catalog.words)
+    .filter(([id]) => wordFlagsById[id]?.excluded === true)
+    .map(([id, word]) => collectionRow(id, word, progressById[id], wordFlagsById[id], Date.now()))
+    .filter((row) => !needle || row.word.toLocaleLowerCase().includes(needle) || row.definition.toLocaleLowerCase().includes(needle));
 }
 
 function dateKey(date) {
