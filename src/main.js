@@ -8,6 +8,8 @@ import { renderLibrary } from "./ui/library-view.js";
 import { renderSettings } from "./ui/settings-view.js";
 import { renderStats } from "./ui/stats-view.js";
 import { renderStudy } from "./ui/study-view.js";
+import { buildMasteredRows, buildStarredRows } from "./ui/view-models.js";
+import { renderWordCollection } from "./ui/word-collection-view.js";
 import { renderWrong } from "./ui/wrong-view.js";
 
 export const routes = {
@@ -29,15 +31,23 @@ async function bootstrap(root) {
   const store = createProgressStore();
   const speech = createSpeechService();
   let progress = {};
+  let wordFlags = {};
   let settings = {};
   let dailyStats = {};
   let currentRoute = "library";
   let selectedListId = null;
+  let librarySubview = null;
+  let collectionQuery = "";
   let study = null;
 
   try {
     await store.init();
-    [progress, settings, dailyStats] = await Promise.all([store.getAllProgress(), store.getSettings(), store.getDailyStats()]);
+    [progress, wordFlags, settings, dailyStats] = await Promise.all([
+      store.getAllProgress(),
+      store.getAllWordFlags(),
+      store.getSettings(),
+      store.getDailyStats(),
+    ]);
   } catch (error) {
     page.innerHTML = `<section class="error-state"><h2>无法打开本地学习记录</h2><p>${error.message}</p><button class="secondary-button" onclick="location.reload()">重新加载</button></section>`;
     return;
@@ -49,9 +59,14 @@ async function bootstrap(root) {
 
   function setRoute(route) {
     speech.stop();
+    const returningFromStudy = study !== null;
     study = null;
     currentRoute = route;
-    selectedListId = route === "library" ? selectedListId : null;
+    if (route !== "library" || !returningFromStudy) {
+      selectedListId = null;
+      librarySubview = null;
+      collectionQuery = "";
+    }
     shell.classList.remove("study-mode");
     title.textContent = routes[route].label;
     updateNavigation();
@@ -60,15 +75,39 @@ async function bootstrap(root) {
 
   function renderCurrentRoute() {
     if (currentRoute === "library") {
+      if (librarySubview) {
+        const mode = librarySubview;
+        const collection = mode === "starred"
+          ? buildStarredRows(catalog, progress, wordFlags)
+          : { rows: buildMasteredRows(catalog, progress, wordFlags, collectionQuery), practiceIds: [] };
+        title.textContent = mode === "starred" ? "我的收藏" : "已掌握";
+        renderWordCollection(page, { mode, ...collection, query: collectionQuery }, {
+          practice(ids) { beginStudy(ids); },
+          async toggleStar(id) {
+            await store.setStarred(id, wordFlags[id]?.starred !== true);
+            wordFlags = await store.getAllWordFlags();
+            renderCurrentRoute();
+          },
+          async restore(id) {
+            await store.setExcluded(id, false);
+            wordFlags = await store.getAllWordFlags();
+            renderCurrentRoute();
+          },
+          search(query) { collectionQuery = query; renderCurrentRoute(); },
+        });
+        return;
+      }
       title.textContent = selectedListId ? selectedListId : "听见单词";
-      renderLibrary(page, { catalog, progress, selectedListId }, {
-        openList(id) { selectedListId = id; renderCurrentRoute(); },
+      renderLibrary(page, { catalog, progress, wordFlags, selectedListId }, {
+        openList(id) { selectedListId = id; librarySubview = null; renderCurrentRoute(); },
         closeList() { selectedListId = null; renderCurrentRoute(); },
-        startList(id, newCount) { beginStudy(buildSession({ catalog, progressById: progress, listId: id, newCount })); },
-        startGlobal() { beginStudy(buildSession({ catalog, progressById: progress, listId: null })); },
+        openStarred() { selectedListId = null; librarySubview = "starred"; collectionQuery = ""; renderCurrentRoute(); },
+        openMastered() { selectedListId = null; librarySubview = "mastered"; collectionQuery = ""; renderCurrentRoute(); },
+        startList(id, newCount) { beginStudy(buildSession({ catalog, progressById: progress, wordFlagsById: wordFlags, listId: id, newCount })); },
+        startGlobal() { beginStudy(buildSession({ catalog, progressById: progress, wordFlagsById: wordFlags, listId: null })); },
       });
     } else if (currentRoute === "wrong") {
-      renderWrong(page, { catalog, progress }, {
+      renderWrong(page, { catalog, progress, wordFlags }, {
         practice(ids) { beginStudy(ids); },
         async remove(id) { await store.removeWrong(id); progress = await store.getAllProgress(); renderCurrentRoute(); },
       });
@@ -80,7 +119,7 @@ async function bootstrap(root) {
         async save(patch) { settings = await store.saveSettings(patch); renderCurrentRoute(); },
         previewVoice(voiceId) { speech.speak("vocabulary", { rate: settings.speechRate, voiceId }); },
         async exportBackup() {
-          const snapshot = { progress, settings, dailyStats, meta: await store.getMeta() };
+          const snapshot = { progress, wordFlags, settings, dailyStats, meta: await store.getMeta() };
           await shareBackup(createBackup(snapshot, { catalogVersion: catalog.version, listIds: catalog.lists.map((list) => list.id) }));
         },
         async importBackup(file) {
@@ -88,7 +127,12 @@ async function bootstrap(root) {
             const result = validateBackup(JSON.parse(await file.text()), catalog);
             if (!window.confirm(`可恢复 ${result.matchedWordCount} 个单词；${result.missingWordCount} 个无法匹配。是否覆盖当前进度？`)) return;
             await restoreBackup(store, result);
-            [progress, settings, dailyStats] = await Promise.all([store.getAllProgress(), store.getSettings(), store.getDailyStats()]);
+            [progress, wordFlags, settings, dailyStats] = await Promise.all([
+              store.getAllProgress(),
+              store.getAllWordFlags(),
+              store.getSettings(),
+              store.getDailyStats(),
+            ]);
             window.alert("备份恢复成功");
             renderCurrentRoute();
           } catch (error) { window.alert(`无法导入：${error.message}`); }
@@ -97,7 +141,12 @@ async function bootstrap(root) {
           if (!window.confirm("确定要清空全部学习进度吗？")) return;
           if (!window.confirm("此操作无法撤销。再次确认清空？")) return;
           await store.clearAll();
-          [progress, settings, dailyStats] = await Promise.all([store.getAllProgress(), store.getSettings(), store.getDailyStats()]);
+          [progress, wordFlags, settings, dailyStats] = await Promise.all([
+            store.getAllProgress(),
+            store.getAllWordFlags(),
+            store.getSettings(),
+            store.getDailyStats(),
+          ]);
           renderCurrentRoute();
         },
       }, speech.getVoices());
@@ -111,25 +160,40 @@ async function bootstrap(root) {
     showStudy(true);
   }
 
+  async function advanceStudy() {
+    study.index += 1;
+    study.revealed = false;
+    if (study.index >= study.ids.length) {
+      const meta = await store.getMeta();
+      await store.saveMeta({ completedSessions: (meta.completedSessions ?? 0) + 1 });
+      dailyStats = await store.getDailyStats();
+      window.alert("本次学习完成");
+      setRoute("library");
+      return;
+    }
+    showStudy(settings.autoplay);
+  }
+
   function showStudy(shouldSpeak = false) {
-    const word = catalog.words[study.ids[study.index]];
+    const wordId = study.ids[study.index];
+    const word = { ...catalog.words[wordId], ...wordFlags[wordId] };
     renderStudy(page, { word, revealed: study.revealed, index: study.index, total: study.ids.length }, {
       exit() { setRoute(currentRoute); },
       replay() { speech.speak(word.word, { rate: settings.speechRate, voiceId: settings.voiceId }); },
       reveal() { study.revealed = true; showStudy(false); },
+      async toggleStar(id) {
+        await store.setStarred(id, wordFlags[id]?.starred !== true);
+        wordFlags = await store.getAllWordFlags();
+        showStudy(false);
+      },
+      async exclude(id) {
+        await store.setExcluded(id, true);
+        wordFlags = await store.getAllWordFlags();
+        await advanceStudy();
+      },
       async rate(rating) {
         progress[word.id] = await store.rate(word.id, rating);
-        study.index += 1;
-        study.revealed = false;
-        if (study.index >= study.ids.length) {
-          const meta = await store.getMeta();
-          await store.saveMeta({ completedSessions: (meta.completedSessions ?? 0) + 1 });
-          dailyStats = await store.getDailyStats();
-          window.alert("本次学习完成");
-          setRoute("library");
-          return;
-        }
-        showStudy(settings.autoplay);
+        await advanceStudy();
       },
     });
     if (shouldSpeak && settings.autoplay) speech.speak(word.word, { rate: settings.speechRate, voiceId: settings.voiceId });

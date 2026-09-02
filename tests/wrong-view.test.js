@@ -22,4 +22,19 @@ describe("wrong view", () => {
 
     expect(container.innerHTML).toContain('data-practice disabled');
   });
+
+  it("omits mastered words from the wrong-word collection", () => {
+    const container = fakeContainer();
+    renderWrong(container, {
+      catalog: {
+        words: { word: { id: "word", word: "hotel", definition: "", phonetic: "", listIds: ["List"] } },
+      },
+      progress: { word: { stage: 1, wrong: true, nextReviewAt: 0 } },
+      wordFlags: { word: { starred: false, excluded: true, excludedAt: 1 } },
+      now: 1,
+    }, { practice() {}, remove() {} });
+
+    expect(container.innerHTML).not.toContain("hotel");
+    expect(container.innerHTML).toContain("暂时没有错题");
+  });
 });
