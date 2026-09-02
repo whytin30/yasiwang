@@ -24,4 +24,15 @@ describe("settings view", () => {
     expect(container.innerHTML).toContain('<option value="samantha" selected>');
     expect(container.innerHTML).toContain("试听");
   });
+
+  it("labels high-quality voices as recommended", () => {
+    const container = fakeContainer();
+    renderSettings(container, { autoplay: true, speechRate: 0.9, voiceId: "" }, {
+      save() {}, previewVoice() {}, exportBackup() {}, importBackup() {}, clear() {},
+    }, [
+      { id: "ava-premium", name: "Ava Premium", lang: "en-US", recommended: true },
+    ]);
+
+    expect(container.innerHTML).toContain("Ava Premium（en-US） · 高清推荐");
+  });
 });

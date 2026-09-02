@@ -60,4 +60,16 @@ describe("speech service", () => {
 
     expect(synthesis.spoken[0].voice).toBe(samantha);
   });
+
+  it("prefers a high-quality female voice and marks it as recommended", () => {
+    const serena = { name: "Serena", lang: "en-GB", voiceURI: "serena" };
+    const ava = { name: "Ava Premium", lang: "en-US", voiceURI: "ava-premium" };
+    const synthesis = fakeSynthesis([serena, ava]);
+    const service = createSpeechService(synthesis, class { constructor(text) { this.text = text; } });
+
+    service.speak("vocabulary");
+
+    expect(synthesis.spoken[0].voice).toBe(ava);
+    expect(service.getVoices()[0]).toMatchObject({ id: "ava-premium", recommended: true });
+  });
 });

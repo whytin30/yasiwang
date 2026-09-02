@@ -10,11 +10,34 @@ const BRITISH_FEMALE_NAMES = [
   "female",
 ];
 
+const FEMALE_NAMES = [
+  ...BRITISH_FEMALE_NAMES,
+  "ava",
+  "samantha",
+  "allison",
+  "zoe",
+  "victoria",
+  "moira",
+  "tessa",
+  "karen",
+  "fiona",
+];
+
+function voiceLabel(voice) {
+  return `${voice.name ?? ""} ${voice.voiceURI ?? ""}`.toLowerCase();
+}
+
+function isRecommendedVoice(voice) {
+  const label = voiceLabel(voice);
+  return FEMALE_NAMES.some((name) => label.includes(name))
+    && /premium|enhanced|natural|neural/.test(label);
+}
+
 function preferredBritishFemale(voices) {
   return voices
     .filter((voice) => voice.lang?.toLowerCase() === "en-gb")
     .map((voice) => {
-      const label = `${voice.name ?? ""} ${voice.voiceURI ?? ""}`.toLowerCase();
+      const label = voiceLabel(voice);
       const femaleIndex = BRITISH_FEMALE_NAMES.findIndex((name) => label.includes(name));
       const qualityBonus = /premium|enhanced|natural|neural/.test(label) ? 20 : 0;
       return { voice, score: femaleIndex < 0 ? -1 : 100 - femaleIndex + qualityBonus };
@@ -31,8 +54,8 @@ function englishVoices(voices) {
   return voices
     .filter((voice) => voice.lang?.toLowerCase().startsWith("en"))
     .sort((left, right) => {
-      const leftPreferred = preferredBritishFemale([left]) ? 0 : left.lang?.toLowerCase() === "en-gb" ? 1 : 2;
-      const rightPreferred = preferredBritishFemale([right]) ? 0 : right.lang?.toLowerCase() === "en-gb" ? 1 : 2;
+      const leftPreferred = isRecommendedVoice(left) ? 0 : preferredBritishFemale([left]) ? 1 : left.lang?.toLowerCase() === "en-gb" ? 2 : 3;
+      const rightPreferred = isRecommendedVoice(right) ? 0 : preferredBritishFemale([right]) ? 1 : right.lang?.toLowerCase() === "en-gb" ? 2 : 3;
       return leftPreferred - rightPreferred || left.name.localeCompare(right.name);
     });
 }
@@ -47,8 +70,7 @@ export function createSpeechService(
   function selectVoice(selectedId = "") {
     const voices = synthesis?.getVoices?.() ?? [];
     const selected = selectedId ? voices.find((voice) => voiceId(voice) === selectedId) : null;
-    const british = preferredBritishFemale(voices) ?? voices.find((voice) => voice.lang?.toLowerCase() === "en-gb");
-    const voice = selected ?? british ?? voices.find((item) => item.lang?.toLowerCase().startsWith("en"));
+    const voice = selected ?? englishVoices(voices)[0];
     status = { available: Boolean(synthesis && Utterance), fallback: Boolean(voice && voice.lang?.toLowerCase() !== "en-gb") };
     return voice;
   }
@@ -65,6 +87,7 @@ export function createSpeechService(
         id: voiceId(voice),
         name: voice.name,
         lang: voice.lang,
+        recommended: isRecommendedVoice(voice),
       }));
     },
     onVoicesChanged(listener) {
