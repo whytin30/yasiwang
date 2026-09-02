@@ -2,6 +2,7 @@ import { openDB } from "idb";
 import { rateProgress } from "../domain/scheduler.js";
 
 const DEFAULT_SETTINGS = Object.freeze({ autoplay: true, speechRate: 0.9, voiceId: "" });
+const DEFAULT_FLAGS = Object.freeze({ starred: false, excluded: false, excludedAt: null });
 
 function localDay(timestamp) {
   const date = new Date(timestamp);
@@ -16,12 +17,19 @@ async function keyedObject(db, storeName) {
   return Object.fromEntries(keys.map((key, index) => [key, values[index]]));
 }
 
+async function updateFlags(database, wordId, patch) {
+  const current = { ...DEFAULT_FLAGS, ...await database.get("wordFlags", wordId) };
+  const next = { ...current, ...patch };
+  await database.put("wordFlags", next, wordId);
+  return next;
+}
+
 export function createProgressStore({ dbName = "vocabulary-progress" } = {}) {
   let databasePromise;
   const getDatabase = () => {
-    databasePromise ??= openDB(dbName, 1, {
+    databasePromise ??= openDB(dbName, 2, {
       upgrade(database) {
-        for (const name of ["progress", "settings", "dailyStats", "meta"]) {
+        for (const name of ["progress", "settings", "dailyStats", "meta", "wordFlags"]) {
           if (!database.objectStoreNames.contains(name)) database.createObjectStore(name);
         }
       },
@@ -36,6 +44,21 @@ export function createProgressStore({ dbName = "vocabulary-progress" } = {}) {
 
     async getAllProgress() {
       return keyedObject(await getDatabase(), "progress");
+    },
+
+    async getAllWordFlags() {
+      return keyedObject(await getDatabase(), "wordFlags");
+    },
+
+    async setStarred(wordId, starred) {
+      return updateFlags(await getDatabase(), wordId, { starred });
+    },
+
+    async setExcluded(wordId, excluded, now = Date.now()) {
+      return updateFlags(await getDatabase(), wordId, {
+        excluded,
+        excludedAt: excluded ? now : null,
+      });
     },
 
     async rate(wordId, rating, now = Date.now()) {
@@ -91,20 +114,21 @@ export function createProgressStore({ dbName = "vocabulary-progress" } = {}) {
       return next;
     },
 
-    async replaceFromBackup({ progress = {}, settings = {}, dailyStats = {}, meta = {} }) {
+    async replaceFromBackup({ progress = {}, settings = {}, dailyStats = {}, meta = {}, wordFlags = {} }) {
       const database = await getDatabase();
-      const transaction = database.transaction(["progress", "settings", "dailyStats", "meta"], "readwrite");
+      const transaction = database.transaction(["progress", "settings", "dailyStats", "meta", "wordFlags"], "readwrite");
       await Promise.all([...transaction.objectStoreNames].map((name) => transaction.objectStore(name).clear()));
       await Promise.all(Object.entries(progress).map(([key, value]) => transaction.objectStore("progress").put(value, key)));
       await Promise.all(Object.entries(dailyStats).map(([key, value]) => transaction.objectStore("dailyStats").put(value, key)));
       await transaction.objectStore("settings").put(settings, "value");
       await transaction.objectStore("meta").put(meta, "value");
+      await Promise.all(Object.entries(wordFlags).map(([key, value]) => transaction.objectStore("wordFlags").put({ ...DEFAULT_FLAGS, ...value }, key)));
       await transaction.done;
     },
 
     async clearAll() {
       const database = await getDatabase();
-      const transaction = database.transaction(["progress", "settings", "dailyStats", "meta"], "readwrite");
+      const transaction = database.transaction(["progress", "settings", "dailyStats", "meta", "wordFlags"], "readwrite");
       await Promise.all([...transaction.objectStoreNames].map((name) => transaction.objectStore(name).clear()));
       await transaction.done;
     },

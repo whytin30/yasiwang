@@ -25,6 +25,21 @@ describe("progress store", () => {
     expect((await store.getAllProgress())["w-hotel"].wrong).toBe(true);
   });
 
+  it("persists independent starred and excluded word flags", async () => {
+    const store = makeStore();
+    await store.init();
+    await store.setStarred("w-new", true);
+    await store.setExcluded("w-new", true, 1234);
+    expect(await store.getAllProgress()).toEqual({});
+    expect((await store.getAllWordFlags())["w-new"]).toEqual({
+      starred: true, excluded: true, excludedAt: 1234,
+    });
+    await store.setExcluded("w-new", false, 9999);
+    expect((await store.getAllWordFlags())["w-new"]).toEqual({
+      starred: true, excluded: false, excludedAt: null,
+    });
+  });
+
   it("replaces and clears all user data", async () => {
     const store = makeStore();
     await store.init();
@@ -33,11 +48,16 @@ describe("progress store", () => {
       settings: { autoplay: true },
       dailyStats: { "2026-08-29": { ratings: 7 } },
       meta: { completedSessions: 7 },
+      wordFlags: { restored: { starred: true, excluded: true, excludedAt: 1234 } },
     });
     expect(Object.keys(await store.getAllProgress())).toEqual(["restored"]);
+    expect(await store.getAllWordFlags()).toEqual({
+      restored: { starred: true, excluded: true, excludedAt: 1234 },
+    });
     await store.clearAll();
     expect(await store.getAllProgress()).toEqual({});
     expect(await store.getDailyStats()).toEqual({});
+    expect(await store.getAllWordFlags()).toEqual({});
   });
 
   it("removes a word from the wrong collection without changing its stage", async () => {
