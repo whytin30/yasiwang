@@ -2,7 +2,7 @@ import { buildWrongRows } from "./view-models.js";
 import { escapeHtml } from "./html.js";
 
 export function renderWrong(container, { catalog, progress, now = Date.now() }, actions) {
-  const rows = buildWrongRows(catalog, progress, now);
+  const rows = buildWrongRows(catalog, progress, {}, now);
   const dueIds = rows.filter((row) => row.due).map((row) => row.id);
   container.innerHTML = `
     <div class="section-heading"><div><p class="eyebrow dark">RETRY & RETAIN</p><h2>错题集</h2></div><span>${rows.length} 个</span></div>

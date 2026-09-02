@@ -2,7 +2,7 @@ import { isDue } from "../domain/scheduler.js";
 import { summarizeLists } from "./view-models.js";
 
 export function renderLibrary(container, { catalog, progress, selectedListId, now = Date.now() }, actions) {
-  const summaries = summarizeLists(catalog, progress, now);
+  const summaries = summarizeLists(catalog, progress, {}, now);
   const globalDue = Object.values(progress).filter((record) => isDue(record, now)).length;
   const learned = Object.keys(progress).length;
   const wrong = Object.values(progress).filter((record) => record.wrong).length;
