@@ -63,7 +63,7 @@ describe("speech service", () => {
 
   it("prefers a high-quality female voice and marks it as recommended", () => {
     const serena = { name: "Serena", lang: "en-GB", voiceURI: "serena" };
-    const ava = { name: "Ava Premium", lang: "en-US", voiceURI: "ava-premium" };
+    const ava = { name: "Ava Premium", lang: "en-US", voiceURI: "ava-premium", localService: true };
     const synthesis = fakeSynthesis([serena, ava]);
     const service = createSpeechService(synthesis, class { constructor(text) { this.text = text; } });
 
@@ -71,5 +71,17 @@ describe("speech service", () => {
 
     expect(synthesis.spoken[0].voice).toBe(ava);
     expect(service.getVoices()[0]).toMatchObject({ id: "ava-premium", recommended: true });
+  });
+
+  it("does not automatically recommend a remote high-quality voice", () => {
+    const remote = { name: "Ava Natural", lang: "en-US", voiceURI: "ava-natural", localService: false };
+    const local = { name: "Serena", lang: "en-GB", voiceURI: "serena", localService: true };
+    const synthesis = fakeSynthesis([remote, local]);
+    const service = createSpeechService(synthesis, class { constructor(text) { this.text = text; } });
+
+    service.speak("vocabulary");
+
+    expect(synthesis.spoken[0].voice).toBe(local);
+    expect(service.getVoices().find(({ id }) => id === "ava-natural")).toMatchObject({ recommended: false });
   });
 });

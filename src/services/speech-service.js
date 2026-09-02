@@ -29,7 +29,8 @@ function voiceLabel(voice) {
 
 function isRecommendedVoice(voice) {
   const label = voiceLabel(voice);
-  return FEMALE_NAMES.some((name) => label.includes(name))
+  return voice.localService === true
+    && FEMALE_NAMES.some((name) => label.includes(name))
     && /premium|enhanced|natural|neural/.test(label);
 }
 

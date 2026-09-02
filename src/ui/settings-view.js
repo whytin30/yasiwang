@@ -5,7 +5,7 @@ export function renderSettings(container, settings, actions, voices = []) {
   container.innerHTML = `
     <div class="section-heading"><div><p class="eyebrow dark">PREFERENCES & DATA</p><h2>设置</h2></div></div>
     <section class="panel settings-list">
-      <label><span><b>自动播放</b><small>进入卡片时播放英式发音</small></span><input type="checkbox" data-autoplay ${settings.autoplay ? "checked" : ""}></label>
+      <label><span><b>自动播放</b><small>进入卡片时播放英语发音</small></span><input type="checkbox" data-autoplay ${settings.autoplay ? "checked" : ""}></label>
       <label><span><b>发音速度</b><small>当前 ${settings.speechRate.toFixed(1)}×</small></span><input type="range" min="0.6" max="1.2" step="0.1" value="${settings.speechRate}" data-rate></label>
       <label class="voice-row"><span><b>发音音色</b><small>${voices.length ? `本机可用 ${voices.length} 种英语音色` : "使用本机自动音色"}</small></span><select data-voice><option value="" ${settings.voiceId ? "" : "selected"}>自动选择（优先高清女声）</option>${voiceOptions}</select></label>
       <button class="secondary-button voice-preview" data-preview type="button">🔊 试听当前音色</button>
