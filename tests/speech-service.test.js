@@ -74,14 +74,24 @@ describe("speech service", () => {
   });
 
   it("does not automatically recommend a remote high-quality voice", () => {
-    const remote = { name: "Ava Natural", lang: "en-US", voiceURI: "ava-natural", localService: false };
-    const local = { name: "Serena", lang: "en-GB", voiceURI: "serena", localService: true };
+    const remote = { name: "Sonia Neural", lang: "en-GB", voiceURI: "sonia-neural", localService: false };
+    const local = { name: "Daniel", lang: "en-GB", voiceURI: "daniel", localService: true };
     const synthesis = fakeSynthesis([remote, local]);
     const service = createSpeechService(synthesis, class { constructor(text) { this.text = text; } });
 
     service.speak("vocabulary");
 
     expect(synthesis.spoken[0].voice).toBe(local);
-    expect(service.getVoices().find(({ id }) => id === "ava-natural")).toMatchObject({ recommended: false });
+    expect(service.getVoices().find(({ id }) => id === "sonia-neural")).toMatchObject({ recommended: false });
+  });
+
+  it("uses the system default instead of automatically selecting a remote-only voice", () => {
+    const remote = { name: "Ava Natural", lang: "en-US", voiceURI: "ava-natural", localService: false };
+    const synthesis = fakeSynthesis([remote]);
+    const service = createSpeechService(synthesis, class { constructor(text) { this.text = text; } });
+
+    service.speak("vocabulary");
+
+    expect(synthesis.spoken[0].voice).toBeNull();
   });
 });

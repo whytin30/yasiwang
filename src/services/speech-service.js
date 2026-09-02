@@ -71,7 +71,8 @@ export function createSpeechService(
   function selectVoice(selectedId = "") {
     const voices = synthesis?.getVoices?.() ?? [];
     const selected = selectedId ? voices.find((voice) => voiceId(voice) === selectedId) : null;
-    const voice = selected ?? englishVoices(voices)[0];
+    const automatic = englishVoices(voices).find((voice) => voice.localService !== false);
+    const voice = selected ?? automatic;
     status = { available: Boolean(synthesis && Utterance), fallback: Boolean(voice && voice.lang?.toLowerCase() !== "en-gb") };
     return voice;
   }
