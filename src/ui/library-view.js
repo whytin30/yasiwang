@@ -8,8 +8,9 @@ export function renderLibrary(container, { catalog, progress, wordFlags = {}, se
   const globalDue = activeProgress.filter(([, record]) => isDue(record, now)).length;
   const learned = activeProgress.length;
   const wrong = activeProgress.filter(([, record]) => record.wrong).length;
-  const starred = Object.values(wordFlags).filter((flags) => flags.starred === true).length;
-  const mastered = Object.values(wordFlags).filter((flags) => flags.excluded === true).length;
+  const catalogWordIds = Object.keys(catalog.words);
+  const starred = catalogWordIds.filter((id) => wordFlags[id]?.starred === true).length;
+  const mastered = catalogWordIds.filter((id) => wordFlags[id]?.excluded === true).length;
   const selected = summaries.find((list) => list.id === selectedListId);
 
   if (selected) {

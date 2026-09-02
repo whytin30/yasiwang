@@ -55,4 +55,24 @@ describe("library view", () => {
     expect(container.innerHTML).toContain('<span class="list-meta">1 / 1');
     expect(container.innerHTML).toContain('<strong>1</strong>');
   });
+
+  it("ignores flagged IDs that are not present in the current catalog", () => {
+    const container = fakeContainer();
+    renderLibrary(container, {
+      catalog: {
+        lists: [],
+        words: { hotel: { id: "hotel", word: "hotel" } },
+      },
+      progress: {},
+      wordFlags: {
+        hotel: { starred: true, excluded: false },
+        removedFromCatalog: { starred: true, excluded: true },
+      },
+      selectedListId: null,
+      now: 0,
+    }, { closeList() {}, startList() {}, startGlobal() {}, openList() {}, openStarred() {}, openMastered() {} });
+
+    expect(container.innerHTML).toContain("<small>1 个单词</small>");
+    expect(container.innerHTML).toContain("<small>0 个单词</small>");
+  });
 });
