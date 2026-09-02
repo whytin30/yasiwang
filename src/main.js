@@ -12,6 +12,57 @@ import { buildMasteredRows, buildStarredRows } from "./ui/view-models.js";
 import { renderWordCollection } from "./ui/word-collection-view.js";
 import { renderWrong } from "./ui/wrong-view.js";
 
+export function createStudyTerminalController({
+  container,
+  rateWord,
+  excludeWord,
+  refreshWordFlags,
+  advanceStudy,
+  onError = () => {},
+}) {
+  let inFlight = false;
+
+  function setControlsDisabled(disabled) {
+    container.querySelectorAll("[data-rating], [data-exclude]").forEach((control) => {
+      control.disabled = disabled;
+    });
+  }
+
+  async function run(action) {
+    if (inFlight) return false;
+    inFlight = true;
+    setControlsDisabled(true);
+    try {
+      await action();
+      return true;
+    } catch (error) {
+      inFlight = false;
+      setControlsDisabled(false);
+      onError(error);
+      return false;
+    }
+  }
+
+  return {
+    rate(wordId, rating) {
+      return run(async () => {
+        await rateWord(wordId, rating);
+        await advanceStudy();
+      });
+    },
+    exclude(wordId) {
+      return run(async () => {
+        await excludeWord(wordId);
+        await refreshWordFlags();
+        await advanceStudy();
+      });
+    },
+    resetAfterRender() {
+      inFlight = false;
+    },
+  };
+}
+
 export const routes = {
   library: { label: "词库", icon: "▦" },
   wrong: { label: "错题", icon: "◇" },
@@ -39,6 +90,22 @@ async function bootstrap(root) {
   let librarySubview = null;
   let collectionQuery = "";
   let study = null;
+  const terminalStudy = createStudyTerminalController({
+    container: page,
+    async rateWord(wordId, rating) {
+      progress[wordId] = await store.rate(wordId, rating);
+    },
+    async excludeWord(wordId) {
+      await store.setExcluded(wordId, true);
+    },
+    async refreshWordFlags() {
+      wordFlags = await store.getAllWordFlags();
+    },
+    advanceStudy,
+    onError(error) {
+      window.alert(`无法保存学习结果：${error.message}`);
+    },
+  });
 
   try {
     await store.init();
@@ -158,6 +225,7 @@ async function bootstrap(root) {
     study = { ids: [...new Set(ids)], index: 0, revealed: false };
     shell.classList.add("study-mode");
     showStudy(true);
+    terminalStudy.resetAfterRender();
   }
 
   async function advanceStudy() {
@@ -172,6 +240,7 @@ async function bootstrap(root) {
       return;
     }
     showStudy(settings.autoplay);
+    terminalStudy.resetAfterRender();
   }
 
   function showStudy(shouldSpeak = false) {
@@ -186,14 +255,11 @@ async function bootstrap(root) {
         wordFlags = await store.getAllWordFlags();
         showStudy(false);
       },
-      async exclude(id) {
-        await store.setExcluded(id, true);
-        wordFlags = await store.getAllWordFlags();
-        await advanceStudy();
+      exclude(id) {
+        return terminalStudy.exclude(id);
       },
-      async rate(rating) {
-        progress[word.id] = await store.rate(word.id, rating);
-        await advanceStudy();
+      rate(rating) {
+        return terminalStudy.rate(word.id, rating);
       },
     });
     if (shouldSpeak && settings.autoplay) speech.speak(word.word, { rate: settings.speechRate, voiceId: settings.voiceId });

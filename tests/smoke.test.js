@@ -14,11 +14,12 @@ describe("word flag application wiring", () => {
   it("loads live flags and passes them to every automatic session", async () => {
     const source = await readMainSource();
     const automaticSessions = source.match(/buildSession\(\{[^)]*wordFlagsById:\s*wordFlags[^)]*\}\)/g) ?? [];
-    const fullStateLoads = source.match(/\[progress, wordFlags, settings, dailyStats\]\s*=\s*await Promise\.all/g) ?? [];
+    const fullStateLoads = [...source.matchAll(/\[progress, wordFlags, settings, dailyStats\]\s*=\s*await Promise\.all\(\[([\s\S]*?)\]\);/g)];
 
     expect(source).toContain("store.getAllWordFlags()");
     expect(automaticSessions).toHaveLength(2);
     expect(fullStateLoads).toHaveLength(3);
+    fullStateLoads.forEach(([, calls]) => expect(calls).toContain("store.getAllWordFlags()"));
   });
 
   it("uses live flags in library, wrong, and backup flows", async () => {
@@ -38,11 +39,12 @@ describe("word flag application wiring", () => {
     expect(source).toMatch(/renderStudy\([\s\S]*?toggleStar\(id\)[\s\S]*?getAllWordFlags\(\)[\s\S]*?showStudy\(false\)[\s\S]*?exclude\(id\)/);
   });
 
-  it("advances an excluded study card through the ordinary completion path without rating it", async () => {
+  it("routes both terminal study actions through the shared controller", async () => {
     const source = await readMainSource();
 
     expect(source).toMatch(/async function advanceStudy\(\)[\s\S]*?completedSessions/);
-    expect(source).toMatch(/async rate\(rating\)[\s\S]*?store\.rate\([\s\S]*?await advanceStudy\(\)/);
-    expect(source).toMatch(/async exclude\(id\)[\s\S]*?store\.setExcluded\(id, true\)[\s\S]*?await advanceStudy\(\)/);
+    expect(source).toContain("const terminalStudy = createStudyTerminalController(");
+    expect(source).toMatch(/rate\(rating\)\s*\{\s*return terminalStudy\.rate\(word\.id, rating\);\s*\}/);
+    expect(source).toMatch(/exclude\(id\)\s*\{\s*return terminalStudy\.exclude\(id\);\s*\}/);
   });
 });
