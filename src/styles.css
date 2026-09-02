@@ -35,6 +35,11 @@ h2 { margin-bottom: 8px; font-family: Georgia, "Songti SC", serif; font-size: 27
 .summary-card p { margin-bottom: 4px; color: #b9d5d0; font-size: 12px; }
 .summary-card strong { font-family: Georgia, serif; font-size: 30px; }
 .summary-card .light-button { grid-column: 1 / -1; }
+.collection-quick-entries { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-top: 16px; }
+.collection-entry-card { display: grid; gap: 4px; padding: 17px; text-align: left; color: #17454c; background: #fff; border: 1px solid #dce6e1; border-radius: 18px; box-shadow: 0 5px 16px rgba(25, 62, 64, .04); }
+.collection-entry-card > span { color: #d28d43; font-size: 22px; }
+.collection-entry-card b { font-size: 15px; }
+.collection-entry-card small { color: #6c7d7d; }
 .light-button, .primary-button, .secondary-button, .danger-button { width: 100%; border: 0; border-radius: 14px; font-weight: 700; }
 .light-button { color: #17454c; background: #f2e4c9; }
 .light-button:disabled, .primary-button:disabled { opacity: .45; }
@@ -84,6 +89,22 @@ h2 { margin-bottom: 8px; font-family: Georgia, "Songti SC", serif; font-size: 27
 .rating.forgot { color: #8b3c34; background: #f2d9d4; }
 .rating.fuzzy { color: #875f21; background: #f4e6c8; }
 .rating.known { color: #155e55; background: #d8ebe4; }
+.word-star-button { margin-top: 10px; }
+.mastered-button { margin-top: 10px; }
+
+.collection-search { width: 100%; margin: -1px 0 16px; padding: 14px; color: #173b42; background: #f5f8f5; border: 1px solid #cbdad4; border-radius: 13px; }
+.collection-list { display: grid; gap: 10px; }
+.collection-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px; background: #fff; border: 1px solid #dfe8e3; border-radius: 17px; }
+.collection-copy { min-width: 0; }
+.collection-copy b { overflow-wrap: anywhere; font-family: Georgia, serif; font-size: 21px; }
+.collection-copy > div > span { margin-left: 8px; color: #647d79; font-size: 12px; }
+.collection-copy p { margin: 5px 0 8px; color: #526967; }
+.status-badge { display: inline-block; padding: 3px 8px; border-radius: 99px; font-size: 11px; font-weight: 700; }
+.status-badge.active { color: #155e55; background: #d8ebe4; }
+.status-badge.mastered { color: #667470; background: #e9eeeb; }
+.collection-actions { display: grid; flex: 0 0 auto; gap: 6px; }
+.collection-actions .text-button { min-height: 36px; font-size: 12px; }
+.collection-actions .secondary-button { min-height: 36px; padding: 6px 10px; font-size: 12px; }
 
 .wrong-list { display: grid; gap: 10px; }
 .wrong-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px; background: #fff; border: 1px solid #dfe8e3; border-radius: 17px; }
