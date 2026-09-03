@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chooseBritishPronunciation, fetchCommonsFile, fetchCommonsFileByTitle, isAllowedLicense, parseCommonsPageId, parseWiktionaryAudioTemplates } from "../scripts/lib/pronunciation-source.mjs";
+import { chooseBritishPronunciation, fetchCommonsFile, fetchCommonsFileByTitle, isAllowedLicense, parseCommonsPageId, parseCommonsFilesByTitle, parseWiktionaryAudioTemplates, parseWiktionaryQueryPages } from "../scripts/lib/pronunciation-source.mjs";
 
 describe("pronunciation source", () => {
   it("prefers a licensed British pronunciation and rejects incomplete entries", () => {
@@ -38,5 +38,26 @@ describe("pronunciation source", () => {
       return { ok: true, json: async () => ({ query: { pages: { 9: { imageinfo: [{ url: "https://upload.wikimedia.org/hello.ogg", descriptionurl: "https://commons.wikimedia.org/wiki/File:En-uk-hello.ogg", mime: "audio/ogg", extmetadata: { LicenseShortName: { value: "CC BY 3.0 us" }, LicenseUrl: { value: "https://creativecommons.org/licenses/by/3.0/us/" }, Artist: { value: "Alice" } } }] } } } }) };
     });
     expect(file).toMatchObject({ downloadUrl: "https://upload.wikimedia.org/hello.ogg", licenseName: "CC BY 3.0 us" });
+  });
+
+  it("maps normalized and redirected Wiktionary query pages to requested words", () => {
+    const pages = parseWiktionaryQueryPages({ query: {
+      normalized: [{ from: "colour", to: "Colour" }], redirects: [{ from: "Colour", to: "Color" }, { from: "old-color", to: "Color" }], pages: [
+        { title: "Color", revisions: [{ slots: { main: { content: "==English==\n{{audio|en|En-us-color.ogg}}\n{{audio|en|En-uk-color.ogg|a=UK}}" } } }] },
+        { title: "Absent", missing: true },
+      ],
+    } }, ["colour", "old-color", "absent"]);
+    expect(pages.get("colour").map(({ fileTitle }) => fileTitle)).toEqual(["File:En-uk-color.ogg", "File:En-us-color.ogg"]);
+    expect(pages.get("old-color")).toEqual(pages.get("colour"));
+    expect(pages.get("absent")).toEqual([]);
+  });
+
+  it("parses only allowed Commons metadata pages from a batched response", () => {
+    const files = parseCommonsFilesByTitle({ query: { pages: [
+      { title: "File:En-uk-color.ogg", imageinfo: [{ url: "https://upload.wikimedia.org/uk.ogg", descriptionurl: "https://commons.wikimedia.org/wiki/File:En-uk-color.ogg", mime: "audio/ogg", extmetadata: { LicenseShortName: { value: "CC BY 4.0" }, LicenseUrl: { value: "https://creativecommons.org/licenses/by/4.0/" }, Artist: { value: "<b>Alice</b>" } } }] },
+      { title: "File:En-us-color.ogg", imageinfo: [{ url: "https://upload.wikimedia.org/us.ogg", descriptionurl: "https://commons.wikimedia.org/wiki/File:En-us-color.ogg", mime: "audio/ogg", extmetadata: { LicenseShortName: { value: "CC BY-NC 4.0" }, LicenseUrl: { value: "https://creativecommons.org/licenses/by-nc/4.0/" } } }] },
+    ] } });
+    expect(files.get("file:en-uk-color.ogg")).toMatchObject({ downloadUrl: "https://upload.wikimedia.org/uk.ogg", author: "Alice" });
+    expect(files.has("file:en-us-color.ogg")).toBe(false);
   });
 });
