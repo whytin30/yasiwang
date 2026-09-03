@@ -1,5 +1,28 @@
 {
   "version": 1,
-  "generatedAt": "2026-09-03T02:55:46.815Z",
-  "entries": {}
+  "generatedAt": "2026-09-03T03:01:57.941Z",
+  "entries": {
+    "w-e4ba5cbd251c98e6": {
+      "word": "bananas",
+      "path": "/audio/words/bb6906ebe4dd15bbab9f333e.mp3",
+      "accent": "en-US",
+      "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:LL-Q1860_(eng)-Vealhurl-bananas.wav",
+      "author": "Speaker: Vealhurl Recorder: Vealhurl",
+      "licenseName": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "sha256": "12369252bca548379909e5ea4d02d75296dcb7caffbc3595cc102fc226efe33d",
+      "bytes": 8589
+    },
+    "w-50ac81f970325a3e": {
+      "word": "town",
+      "path": "/audio/words/fe2d8467fa2e81f022027f7d.mp3",
+      "accent": "en-GB",
+      "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:En-uk-town.ogg",
+      "author": "Association Shtooka, Judith Franck",
+      "licenseName": "CC BY 3.0 us",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/us/deed.en",
+      "sha256": "74801a86f27cce6d5a0e29c0aed6ddac53fa52e6faab19bd0b9ff291817f81f5",
+      "bytes": 8220
+    }
+  }
 }
