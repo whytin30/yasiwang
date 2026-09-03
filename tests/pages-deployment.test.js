@@ -32,4 +32,15 @@ describe("portable PWA paths", () => {
     expect(workflow).toContain("actions/deploy-pages@v4");
     expect(workflow).not.toContain("enablement: true");
   });
+
+  it("caches only first-play dictionary MP3 files at runtime", async () => {
+    expect(await readProjectFile("src/audio-cache-name.js")).toContain('"dictionary-audio-v1"');
+    for (const path of ["vite.pwa.config.js", "vite.pages.config.js"]) {
+      const config = await readProjectFile(path);
+      expect(config).toContain("CacheFirst");
+      expect(config).toContain("AUDIO_CACHE_NAME");
+      expect(config).toContain("audio/words");
+      expect(config.match(/globPatterns:\s*\[([^\]]+)\]/)?.[1]).not.toContain("mp3");
+    }
+  });
 });

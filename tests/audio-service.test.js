@@ -1,0 +1,35 @@
+import { describe, expect, it, vi } from "vitest";
+import { createAudioService } from "../src/services/audio-service.js";
+
+function FakeAudio() { this.addEventListener = (name, callback) => { this[name] = callback; }; this.pause = vi.fn(); this.play = vi.fn().mockResolvedValue(); }
+describe("audio service", () => {
+  it("uses dictionary audio when a manifest entry plays", async () => {
+    const fallbackSpeech = { speak: vi.fn(), stop: vi.fn() };
+    const audio = createAudioService({ manifest: { entries: { hotel: { path: "/audio/words/hotel.mp3" } } }, fallbackSpeech, AudioCtor: FakeAudio, cacheStorage: null });
+    await expect(audio.play({ id: "hotel", word: "hotel" })).resolves.toBe("dictionary");
+    expect(fallbackSpeech.speak).not.toHaveBeenCalled();
+  });
+  it("falls back once and deletes a failed cached entry", async () => {
+    const fallbackSpeech = { speak: vi.fn(), stop: vi.fn() };
+    const cache = { delete: vi.fn() };
+    function FailedAudio() { this.addEventListener = (name, callback) => { this[name] = callback; }; this.pause = vi.fn(); this.play = vi.fn().mockRejectedValue(new Error("blocked")); }
+    const audio = createAudioService({ manifest: { entries: { hotel: { path: "/audio/words/hotel.mp3" } } }, fallbackSpeech, AudioCtor: FailedAudio, cacheStorage: { open: vi.fn().mockResolvedValue(cache) } });
+    await expect(audio.play({ id: "hotel", word: "hotel" })).resolves.toBe("system");
+    expect(fallbackSpeech.speak).toHaveBeenCalledTimes(1);
+    expect(cache.delete).toHaveBeenCalledTimes(1);
+  });
+  it("pauses prior dictionary audio before playing another word", async () => {
+    const created = []; function RecordingAudio() { FakeAudio.call(this); created.push(this); }
+    const audio = createAudioService({ manifest: { entries: { one: { path: "/audio/words/one.mp3" }, two: { path: "/audio/words/two.mp3" } } }, fallbackSpeech: { speak: vi.fn(), stop: vi.fn() }, AudioCtor: RecordingAudio, cacheStorage: null });
+    await audio.play({ id: "one", word: "one" }); await audio.play({ id: "two", word: "two" });
+    expect(created[0].pause).toHaveBeenCalled();
+  });
+  it("falls back once when a decode error fires after playback starts", async () => {
+    const created = []; function EventAudio() { FakeAudio.call(this); created.push(this); }
+    const fallbackSpeech = { speak: vi.fn(), stop: vi.fn() };
+    const audio = createAudioService({ manifest: { entries: { hotel: { path: "/audio/words/hotel.mp3" } } }, fallbackSpeech, AudioCtor: EventAudio, cacheStorage: null });
+    await audio.play({ id: "hotel", word: "hotel" });
+    await created[0].error(); await created[0].error();
+    expect(fallbackSpeech.speak).toHaveBeenCalledTimes(1);
+  });
+});

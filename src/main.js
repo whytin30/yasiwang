@@ -1,14 +1,19 @@
 import "./styles.css";
 import catalog from "./data/catalog.json";
+import audioManifest from "./data/audio-manifest.json";
 import { createFlagMutationController } from "./controllers/flag-mutation-controller.js";
 import { createStudyTerminalController } from "./controllers/study-mutation-controller.js";
 import { createProgressStore } from "./data/progress-store.js";
+import { createAudioCacheStore } from "./data/audio-cache-store.js";
 import { buildSession } from "./domain/session-builder.js";
 import { createBackup, restoreBackup, shareBackup, validateBackup } from "./services/backup-service.js";
 import { createSpeechService } from "./services/speech-service.js";
+import { createAudioService } from "./services/audio-service.js";
+import { clearAudioCache, reconcileAudioCache } from "./services/audio-cache-service.js";
 import { renderLibrary } from "./ui/library-view.js";
 import { createPageNotifier } from "./ui/notification.js";
 import { renderSettings } from "./ui/settings-view.js";
+import { renderAttributions } from "./ui/attribution-view.js";
 import { renderStats } from "./ui/stats-view.js";
 import { renderStudy } from "./ui/study-view.js";
 import { buildMasteredRows, buildStarredRows } from "./ui/view-models.js";
@@ -32,6 +37,8 @@ export async function bootstrap(root, {
   catalog: catalogData = catalog,
   store = createProgressStore(),
   speech = createSpeechService(),
+  audio = createAudioService({ manifest: audioManifest, fallbackSpeech: speech }),
+  audioCacheStore = createAudioCacheStore(),
   dialogs = globalThis.window,
   notify: suppliedNotify,
 } = {}) {
@@ -48,6 +55,7 @@ export async function bootstrap(root, {
   let selectedListId = null;
   let librarySubview = null;
   let collectionQuery = "";
+  let settingsSubview = null;
   let study = null;
   const flagMutations = createFlagMutationController({
     persistence: store,
@@ -91,6 +99,7 @@ export async function bootstrap(root, {
 
   function setRoute(route) {
     speech.stop();
+    audio.stop();
     const returningFromStudy = study !== null;
     study = null;
     currentRoute = route;
@@ -105,7 +114,7 @@ export async function bootstrap(root, {
     renderCurrentRoute();
   }
 
-  function renderCurrentRoute() {
+  async function renderCurrentRoute() {
     if (currentRoute === "library") {
       if (librarySubview) {
         const mode = librarySubview;
@@ -144,10 +153,21 @@ export async function bootstrap(root, {
     } else if (currentRoute === "stats") {
       renderStats(page, { catalog: catalogData, progress, dailyStats });
     } else {
+      if (settingsSubview === "attributions") {
+        title.textContent = "发音来源与许可证";
+        renderAttributions(page, { entries: audioManifest.entries, query: collectionQuery }, {
+          back() { settingsSubview = null; collectionQuery = ""; renderCurrentRoute(); },
+          search(query) { collectionQuery = query; renderCurrentRoute(); },
+        });
+        return;
+      }
       speech.loadVoices();
+      const audioCacheStats = await reconcileAudioCache(globalThis.caches, audioCacheStore);
       renderSettings(page, settings, {
         async save(patch) { settings = await store.saveSettings(patch); renderCurrentRoute(); },
         previewVoice(voiceId) { speech.speak("vocabulary", { rate: settings.speechRate, voiceId }); },
+        async clearAudioCache() { if (!dialogs.confirm("清理已缓存的词典发音？学习记录不会删除。")) return; await clearAudioCache(globalThis.caches, audioCacheStore); renderCurrentRoute(); },
+        openAttributions() { settingsSubview = "attributions"; collectionQuery = ""; renderCurrentRoute(); },
         async exportBackup() {
           const snapshot = { progress, wordFlags, settings, dailyStats, meta: await store.getMeta() };
           await shareBackup(createBackup(snapshot, { catalogVersion: catalogData.version, listIds: catalogData.lists.map((list) => list.id) }));
@@ -179,7 +199,7 @@ export async function bootstrap(root, {
           ]);
           renderCurrentRoute();
         },
-      }, speech.getVoices());
+      }, speech.getVoices(), audioCacheStats);
     }
   }
 
@@ -227,7 +247,7 @@ export async function bootstrap(root, {
     const word = { ...catalogData.words[wordId], ...wordFlags[wordId] };
     renderStudy(page, { word, revealed: session.revealed, index: session.index, total: session.ids.length }, {
       exit() { if (study?.cardToken === cardToken) setRoute(currentRoute); },
-      replay() { speech.speak(word.word, { rate: settings.speechRate, voiceId: settings.voiceId }); },
+      replay() { audio.play(word, { rate: settings.speechRate, voiceId: settings.voiceId }); },
       reveal() {
         if (study?.cardToken !== cardToken) return;
         study.revealed = true;
@@ -244,7 +264,7 @@ export async function bootstrap(root, {
       },
     });
     terminalStudy.afterRender(cardToken);
-    if (shouldSpeak && settings.autoplay) speech.speak(word.word, { rate: settings.speechRate, voiceId: settings.voiceId });
+    if (shouldSpeak && settings.autoplay) audio.play(word, { rate: settings.speechRate, voiceId: settings.voiceId });
   }
 
   root.querySelectorAll("[data-route]").forEach((button) => button.addEventListener("click", () => setRoute(button.dataset.route)));

@@ -1,0 +1,7 @@
+import { escapeHtml } from "./html.js";
+function safeHttps(value) { try { return new URL(value).protocol === "https:" ? value : null; } catch { return null; } }
+export function renderAttributions(container, { entries = {}, query = "" } = {}, actions = {}) {
+  const needle = query.trim().toLowerCase(); const rows = Object.values(entries).filter((entry) => !needle || `${entry.word ?? ""} ${entry.author ?? ""}`.toLowerCase().includes(needle));
+  container.innerHTML = `<section class="attribution-view"><button class="text-button" data-back type="button">← 返回设置</button><h2>发音来源与许可证</h2><input class="collection-search" data-search value="${escapeHtml(query)}" placeholder="搜索单词或作者"><div class="collection-list">${rows.map((entry) => { const source = safeHttps(entry.sourcePageUrl); const license = safeHttps(entry.licenseUrl); return `<article class="collection-row"><div class="collection-copy"><b>${escapeHtml(entry.word ?? entry.wordId ?? "")}</b><p>${escapeHtml(entry.author || "Unknown author")}</p><small>${escapeHtml(entry.licenseName ?? "")}</small>${source ? ` <a href="${escapeHtml(source)}" rel="noopener noreferrer" target="_blank">source</a>` : ""}${license ? ` <a href="${escapeHtml(license)}" rel="noopener noreferrer" target="_blank">license</a>` : ""}</div></article>`; }).join("") || "<p class=\"empty-state\">没有匹配的录音来源。</p>"}</div></section>`;
+  container.querySelector("[data-back]")?.addEventListener("click", actions.back); container.querySelector("[data-search]")?.addEventListener("input", (event) => actions.search?.(event.target.value));
+}

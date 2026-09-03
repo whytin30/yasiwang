@@ -13,7 +13,7 @@ describe("settings view", () => {
   it("shows the available system voices and marks the saved choice", () => {
     const container = fakeContainer();
     renderSettings(container, { autoplay: true, speechRate: 0.9, voiceId: "samantha" }, {
-      save() {}, previewVoice() {}, exportBackup() {}, importBackup() {}, clear() {},
+      save() {}, previewVoice() {}, exportBackup() {}, importBackup() {}, clear() {}, clearAudioCache() {}, openAttributions() {},
     }, [
       { id: "serena", name: "Serena", lang: "en-GB" },
       { id: "samantha", name: "Samantha", lang: "en-US" },
@@ -28,11 +28,19 @@ describe("settings view", () => {
   it("labels high-quality voices as recommended", () => {
     const container = fakeContainer();
     renderSettings(container, { autoplay: true, speechRate: 0.9, voiceId: "" }, {
-      save() {}, previewVoice() {}, exportBackup() {}, importBackup() {}, clear() {},
+      save() {}, previewVoice() {}, exportBackup() {}, importBackup() {}, clear() {}, clearAudioCache() {}, openAttributions() {},
     }, [
       { id: "ava-premium", name: "Ava Premium", lang: "en-US", recommended: true },
     ]);
 
     expect(container.innerHTML).toContain("Ava Premium（en-US） · 高清推荐");
+  });
+
+  it("shows cache usage and source controls", () => {
+    const container = fakeContainer();
+    renderSettings(container, { autoplay: true, speechRate: 0.9, voiceId: "" }, { save() {}, previewVoice() {}, exportBackup() {}, importBackup() {}, clear() {}, clearAudioCache() {}, openAttributions() {} }, [], { count: 2, bytes: 2048 });
+    expect(container.innerHTML).toContain("2 条录音");
+    expect(container.innerHTML).toContain("2 KB");
+    expect(container.innerHTML).toContain("data-attributions");
   });
 });
