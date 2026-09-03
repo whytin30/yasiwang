@@ -66,4 +66,20 @@ describe("pronunciation catalog builder", () => {
     expect(transcodes).toBe(6);
     clearTimeout(slowReleaseTimer);
   });
+
+  it("opens the Free Dictionary breaker after three 5xx responses and continues with Wiktionary", async () => {
+    const root = await mkdtemp(join(tmpdir(), "audio-breaker-")); const dictionaryWords = []; const wiktionaryWords = [];
+    const words = Object.fromEntries(["one", "two", "three", "four", "five", "six"].map((word) => [word, { id: word, word }]));
+    const fetchImpl = async (url) => {
+      const value = String(url);
+      if (value.includes("dictionaryapi")) { dictionaryWords.push(decodeURIComponent(value.split("/").at(-1))); return { ok: false, status: 522 }; }
+      if (value.includes("en.wiktionary.org")) { const word = new URL(url).searchParams.get("page"); wiktionaryWords.push(word); return { ok: true, json: async () => ({ parse: { wikitext: { "*": `==English==\n{{audio|en|En-uk-${word}.ogg|a=UK}}` } } }) }; }
+      if (value.includes("wikimedia.org/w/api")) return { ok: true, json: async () => ({ query: { pages: { 1: { imageinfo: [{ url: "https://media.example/audio.ogg", descriptionurl: "https://commons.wikimedia.org/wiki/File:audio.ogg", mime: "audio/ogg", extmetadata: { LicenseShortName: { value: "CC BY 4.0" }, LicenseUrl: { value: "https://creativecommons.org/licenses/by/4.0/" }, Artist: { value: "Alice" } } }] } } } }) };
+      return { ok: true, arrayBuffer: async () => new TextEncoder().encode(value).buffer };
+    };
+    const result = await buildPronunciationCatalog({ catalog: { words }, rootDir: root, fetchImpl, transcode: async (_input, output) => { const { writeFile } = await import("node:fs/promises"); await writeFile(output, "mp3"); } });
+    expect(dictionaryWords).toEqual(["one", "two", "three"]);
+    expect(wiktionaryWords).toEqual(["one", "two", "three", "four", "five", "six"]);
+    expect(result.summary).toMatchObject({ licensed: 6, missing: 0, errors: 0 });
+  });
 });

@@ -10,8 +10,18 @@ const execFile = promisify(execFileCallback);
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const API_HEADERS = { "User-Agent": "jian19-vocabulary-pwa-audio-catalog/1.0 (open-license verification)" };
+const FREE_DICTIONARY_FAILURE_THRESHOLD = 3;
 const readJson = async (path, fallback) => { try { return JSON.parse(await readFile(path, "utf8")); } catch { return fallback; } };
 async function retry(action, attempts = 3) { let error; for (let i = 0; i < attempts; i += 1) { try { const result = await action(); if (!result || result.ok !== false || ![429, 500, 502, 503, 504].includes(result.status)) return result; error = new Error(`HTTP ${result.status}`); } catch (caught) { error = caught; } await new Promise((resolve) => setTimeout(resolve, 250 * 2 ** i)); } throw error; }
+function createFreeDictionaryBreaker(threshold = FREE_DICTIONARY_FAILURE_THRESHOLD) {
+  let consecutiveFailures = 0; let inFlight = 0; let open = false;
+  return {
+    tryStart() { if (open || consecutiveFailures + inFlight >= threshold) return false; inFlight += 1; return true; },
+    recordSuccess() { inFlight -= 1; consecutiveFailures = 0; },
+    recordFailure() { inFlight -= 1; consecutiveFailures += 1; if (consecutiveFailures >= threshold) open = true; },
+  };
+}
+function isServerFailure(response) { return response?.ok === false && Number(response.status) >= 500 && Number(response.status) <= 599; }
 async function defaultTranscode(input, output) { const { default: ffmpegPath } = await import("ffmpeg-static"); await execFile(ffmpegPath, ["-y", "-i", input, "-vn", "-codec:a", "libmp3lame", "-b:a", "48k", output]); }
 async function atomicJson(path, value) { await mkdir(dirname(path), { recursive: true }); const temp = `${path}.tmp`; await writeFile(temp, `${JSON.stringify(value, null, 2)}\n`); await rename(temp, path); }
 function outputName(wordId) { return `${createHash("sha256").update(wordId).digest("hex").slice(0, 24)}.mp3`; }
@@ -31,14 +41,19 @@ async function findWiktionaryRecording(word, fetchImpl) {
 async function acquireWord(word, { entries, audioDir, fetchImpl, transcode, freeDictionary }) {
   try {
     let commons = null;
-    try {
-      if (!freeDictionary.available) throw new Error("Free Dictionary temporarily unavailable");
-      const dictionary = await retry(() => fetchImpl(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(word.word)}`, { headers: API_HEADERS }));
-      if (dictionary.ok) {
+    let dictionary = null;
+    if (freeDictionary.tryStart()) {
+      try {
+        dictionary = await retry(() => fetchImpl(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(word.word)}`, { headers: API_HEADERS }));
+        if (isServerFailure(dictionary)) freeDictionary.recordFailure(); else freeDictionary.recordSuccess();
+      } catch { freeDictionary.recordFailure(); }
+    }
+    if (dictionary?.ok) {
+      try {
         const definitions = await dictionary.json(); const phonetics = definitions.flatMap((entry) => entry.phonetics ?? []); const chosen = chooseBritishPronunciation(phonetics);
         if (chosen) commons = await fetchCommonsFile(parseCommonsPageId(chosen.sourceUrl), (request) => fetchImpl(request, { headers: API_HEADERS }));
-      }
-    } catch { freeDictionary.available = false; /* direct Wiktionary is the verified fallback */ }
+      } catch { /* direct Wiktionary is the verified fallback */ }
+    }
     commons ??= await findWiktionaryRecording(word.word, fetchImpl);
     if (!commons) return { kind: "missing" };
     const file = join(audioDir, outputName(word.id)); const prior = entries[word.id];
@@ -58,7 +73,7 @@ export async function buildPronunciationCatalog({ catalog, rootDir = root, fetch
   await mkdir(audioDir, { recursive: true }); const oldManifest = await readJson(manifestPath, { version: 1, entries: {} });
   const manifest = { version: 1, generatedAt: new Date().toISOString(), entries: { ...oldManifest.entries } }; const target = Object.values(sourceCatalog.words ?? {}).filter((word) => !words || words.includes(word.word)).slice(0, limit ?? Infinity);
   const summary = { total: target.length, licensed: 0, missing: 0, errors: 0, resumed: 0 };
-  const freeDictionary = { available: true };
+  const freeDictionary = createFreeDictionaryBreaker();
   const results = new Array(target.length);
   let nextIndex = 0;
   let nextToMerge = 0;

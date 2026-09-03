@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-09-03T03:04:54.814Z",
+  "generatedAt": "2026-09-03T03:21:48.169Z",
   "entries": {
     "w-e4ba5cbd251c98e6": {
       "word": "bananas",
@@ -155,6 +155,28 @@
       "licenseUrl": "https://creativecommons.org/licenses/by/3.0/us/deed.en",
       "sha256": "67dc8d0424fe998717f66364135127298c0cf02d1d9f69fbda7790fd1a60358e",
       "bytes": 8847
+    },
+    "w-1b6fa85e5953025d": {
+      "word": "dismissal",
+      "path": "/audio/words/51152582f86bcbc937761745.mp3",
+      "accent": "en-US",
+      "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:En-au-dismissal.ogg",
+      "author": "Commander Keane",
+      "licenseName": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "sha256": "600671f0c32bbf69b529d5a31bc0e4d72b270de1bf5f82dfb4e628cdeadd86b8",
+      "bytes": 8873
+    },
+    "w-c0f580d8306c4909": {
+      "word": "manipulation",
+      "path": "/audio/words/9a975f7c7bec9a32598708a1.mp3",
+      "accent": "en-US",
+      "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:LL-Q1860_(eng)-Vealhurl-manipulation.wav",
+      "author": "Speaker: Vealhurl Recorder: Vealhurl",
+      "licenseName": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "sha256": "4bdaeb5518a3889745dda6fd86679cc8093ed823fc34d8ee98f5c01a8077bcdd",
+      "bytes": 9309
     }
   }
 }
