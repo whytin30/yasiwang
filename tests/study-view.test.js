@@ -1,3 +1,5 @@
+// @vitest-environment happy-dom
+
 import { describe, expect, it } from "vitest";
 import { renderStudy } from "../src/ui/study-view.js";
 
@@ -45,6 +47,8 @@ describe("study view", () => {
     const container = fakeContainer();
     const starred = [];
     const excluded = [];
+    const starControls = [];
+    const excludeControls = [];
     renderStudy(container, {
       word: { id: "hotel", word: "hotel", definition: "\u9152\u5e97", phonetic: "h\u0259\u028a\u02c8tel", starred: true },
       revealed: true,
@@ -52,8 +56,8 @@ describe("study view", () => {
       total: 1,
     }, {
       exit() {}, replay() {}, reveal() {}, rate() {},
-      toggleStar(id) { starred.push(id); },
-      exclude(id) { excluded.push(id); },
+      toggleStar(id, control) { starred.push(id); starControls.push(control); },
+      exclude(id, control) { excluded.push(id); excludeControls.push(control); },
     });
 
     expect(container.innerHTML).toContain('data-star aria-pressed="true"');
@@ -65,6 +69,31 @@ describe("study view", () => {
 
     expect(starred).toEqual(["hotel"]);
     expect(excluded).toEqual(["hotel"]);
+    expect(starControls).toEqual([container.querySelector("[data-star]")]);
+    expect(excludeControls).toEqual([container.querySelector("[data-exclude]")]);
+  });
+
+  it("places an accessible star beside the revealed English answer without nesting controls", () => {
+    const container = document.createElement("div");
+    renderStudy(container, {
+      word: { id: "hotel", word: "hotel", definition: "酒店", phonetic: "həʊˈtel", starred: true },
+      revealed: true,
+      index: 0,
+      total: 1,
+    }, {
+      exit() {}, replay() {}, reveal() {}, rate() {}, toggleStar() {}, exclude() {},
+    });
+
+    const word = container.querySelector(".answer-word");
+    const answerRow = word.closest(".answer-word-row");
+    const star = answerRow?.querySelector("[data-star]");
+    const card = container.querySelector(".word-card");
+    const replay = container.querySelector("[data-replay]");
+
+    expect(star?.getAttribute("aria-label")).toBe("取消收藏 hotel");
+    expect(star?.getAttribute("aria-pressed")).toBe("true");
+    expect(container.querySelector("button button")).toBeNull();
+    expect(card.compareDocumentPosition(replay) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("keeps word-flag controls hidden until the answer is revealed", () => {

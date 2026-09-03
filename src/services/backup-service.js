@@ -1,5 +1,13 @@
 const FORMAT_VERSION = 2;
 
+function nonDefaultWordFlags(wordFlags) {
+  return Object.fromEntries(Object.entries(wordFlags ?? {}).filter(([, flags]) => !(
+    flags?.starred === false
+    && flags?.excluded === false
+    && flags?.excludedAt == null
+  )));
+}
+
 export function createBackup(snapshot, catalogMeta, now = Date.now()) {
   return {
     formatVersion: FORMAT_VERSION,
@@ -7,7 +15,7 @@ export function createBackup(snapshot, catalogMeta, now = Date.now()) {
     listIds: [...catalogMeta.listIds],
     exportedAt: new Date(now).toISOString(),
     progress: structuredClone(snapshot.progress ?? {}),
-    wordFlags: structuredClone(snapshot.wordFlags ?? {}),
+    wordFlags: structuredClone(nonDefaultWordFlags(snapshot.wordFlags)),
     settings: structuredClone(snapshot.settings ?? {}),
     dailyStats: structuredClone(snapshot.dailyStats ?? {}),
     meta: structuredClone(snapshot.meta ?? {}),
@@ -45,12 +53,15 @@ export function validateBackup(value, catalog) {
   }
   const backupIds = [...new Set([...Object.keys(data.progress), ...Object.keys(data.wordFlags)])];
   const catalogIds = Object.keys(catalog.words);
-  const matchedWordCount = backupIds.filter((id) => catalog.words[id]).length;
+  const isCatalogWord = (id) => Object.hasOwn(catalog.words, id);
+  const matchedWordCount = backupIds.filter(isCatalogWord).length;
+  data.progress = Object.fromEntries(Object.entries(data.progress).filter(([id]) => isCatalogWord(id)));
+  data.wordFlags = Object.fromEntries(Object.entries(data.wordFlags).filter(([id]) => isCatalogWord(id)));
   return {
     data,
     matchedWordCount,
     missingWordCount: backupIds.length - matchedWordCount,
-    newCatalogWordCount: catalogIds.filter((id) => !data.progress[id] && !data.wordFlags[id]).length,
+    newCatalogWordCount: catalogIds.filter((id) => !Object.hasOwn(data.progress, id) && !Object.hasOwn(data.wordFlags, id)).length,
     catalogVersionMatches: data.catalogVersion === catalog.version,
   };
 }

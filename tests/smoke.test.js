@@ -1,50 +1,189 @@
-import { readFile } from "node:fs/promises";
-import { describe, expect, it } from "vitest";
-import { routes } from "../src/main.js";
+// @vitest-environment happy-dom
 
-const readMainSource = () => readFile(new URL("../src/main.js", import.meta.url), "utf8");
+import { describe, expect, it, vi } from "vitest";
+import * as main from "../src/main.js";
 
-describe("application routes", () => {
-  it("exposes the four bottom navigation destinations", () => {
-    expect(Object.keys(routes)).toEqual(["library", "wrong", "stats", "settings"]);
+function deferred() {
+  let resolve;
+  let reject;
+  const promise = new Promise((done, fail) => { resolve = done; reject = fail; });
+  return { promise, resolve, reject };
+}
+
+function fakeSpeech() {
+  return {
+    stop() {},
+    speak() {},
+    loadVoices() {},
+    getVoices() { return []; },
+    onVoicesChanged() {},
+  };
+}
+
+function appCatalog() {
+  return {
+    version: "test-v1",
+    lists: [{ id: "list", name: "List", wordIds: ["hotel"] }],
+    words: { hotel: { id: "hotel", word: "hotel", definition: "酒店", phonetic: "həʊˈtel" } },
+  };
+}
+
+function twoListCatalog() {
+  return {
+    version: "test-v1",
+    lists: [
+      { id: "first", name: "First", wordIds: ["hotel"] },
+      { id: "second", name: "Second", wordIds: ["museum"] },
+    ],
+    words: {
+      hotel: { id: "hotel", word: "hotel", definition: "酒店", phonetic: "həʊˈtel" },
+      museum: { id: "museum", word: "museum", definition: "博物馆", phonetic: "mjuˈziːəm" },
+    },
+  };
+}
+
+function startList(root, listId) {
+  root.querySelector(`[data-list="${listId}"]`).click();
+  root.querySelector("[data-start-list]").click();
+}
+
+describe("application shell", () => {
+  it("exposes the four bottom navigation destinations and a polite status region", () => {
+    expect(Object.keys(main.routes)).toEqual(["library", "wrong", "stats", "settings"]);
+    const root = document.createElement("div");
+
+    main.renderShell(root);
+
+    expect(root.querySelectorAll("[data-route]")).toHaveLength(4);
+    const notice = root.querySelector("[data-notice]");
+    expect(notice?.getAttribute("role")).toBe("status");
+    expect(notice?.getAttribute("aria-live")).toBe("polite");
+    expect(notice?.hidden).toBe(true);
+  });
+
+  it("shows notifications through the live region without a blocking dialog", () => {
+    expect(main.createPageNotifier).toBeTypeOf("function");
+    const root = document.createElement("div");
+    main.renderShell(root);
+
+    main.createPageNotifier(root)("收藏状态未保存，请重试。");
+
+    const notice = root.querySelector("[data-notice]");
+    expect(notice.textContent).toBe("收藏状态未保存，请重试。");
+    expect(notice.hidden).toBe(false);
   });
 });
 
 describe("word flag application wiring", () => {
-  it("loads live flags and passes them to every automatic session", async () => {
-    const source = await readMainSource();
-    const automaticSessions = source.match(/buildSession\(\{[^)]*wordFlagsById:\s*wordFlags[^)]*\}\)/g) ?? [];
-    const fullStateLoads = [...source.matchAll(/\[progress, wordFlags, settings, dailyStats\]\s*=\s*await Promise\.all\(\[([\s\S]*?)\]\);/g)];
+  it("handles a collection-star rejection without optimistic state or alert", async () => {
+    expect(main.bootstrap).toBeTypeOf("function");
+    const root = document.createElement("div");
+    const alert = vi.fn();
+    let attempts = 0;
+    const store = {
+      async init() {},
+      async getAllProgress() { return {}; },
+      async getAllWordFlags() {
+        return { hotel: { starred: true, excluded: false, excludedAt: null } };
+      },
+      async getSettings() { return { autoplay: false, speechRate: 0.9, voiceId: "" }; },
+      async getDailyStats() { return {}; },
+      async setStarred() { attempts += 1; throw new Error("disk full"); },
+    };
 
-    expect(source).toContain("store.getAllWordFlags()");
-    expect(automaticSessions).toHaveLength(2);
-    expect(fullStateLoads).toHaveLength(3);
-    fullStateLoads.forEach(([, calls]) => expect(calls).toContain("store.getAllWordFlags()"));
+    await main.bootstrap(root, {
+      catalog: appCatalog(),
+      store,
+      speech: fakeSpeech(),
+      dialogs: { alert, confirm: vi.fn() },
+    });
+    root.querySelector("[data-open-starred]").click();
+    const star = root.querySelector("[data-star]");
+    star.click();
+    expect(star.disabled).toBe(true);
+
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(attempts).toBe(1);
+    expect(star.disabled).toBe(false);
+    expect(star.textContent).toContain("取消收藏");
+    expect(root.querySelector("[data-notice]").textContent).toBe("收藏状态未保存，请重试。");
+    expect(alert).not.toHaveBeenCalled();
   });
 
-  it("uses live flags in library, wrong, and backup flows", async () => {
-    const source = await readMainSource();
+  it("handles a study-star rejection through the live card without changing the displayed flag", async () => {
+    const root = document.createElement("div");
+    const alert = vi.fn();
+    const store = {
+      async init() {},
+      async getAllProgress() { return {}; },
+      async getAllWordFlags() { return {}; },
+      async getSettings() { return { autoplay: false, speechRate: 0.9, voiceId: "" }; },
+      async getDailyStats() { return {}; },
+      async setStarred() { throw new Error("disk full"); },
+    };
 
-    expect(source).toMatch(/renderLibrary\(page,\s*\{[^}]*wordFlags/);
-    expect(source).toMatch(/renderWrong\(page,\s*\{[^}]*wordFlags/);
-    expect(source).toContain("buildStarredRows(catalog, progress, wordFlags)");
-    expect(source).toMatch(/const snapshot = \{[^}]*wordFlags/);
+    await main.bootstrap(root, {
+      catalog: appCatalog(),
+      store,
+      speech: fakeSpeech(),
+      dialogs: { alert, confirm: vi.fn() },
+    });
+    startList(root, "list");
+    root.querySelector("[data-reveal]").click();
+    const star = root.querySelector("[data-star]");
+    star.click();
+    expect(star.disabled).toBe(true);
+
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(star.disabled).toBe(false);
+    expect(star.getAttribute("aria-pressed")).toBe("false");
+    expect(star.textContent).toContain("收藏单词");
+    expect(root.querySelector("[data-notice]").textContent).toBe("收藏状态未保存，请重试。");
+    expect(alert).not.toHaveBeenCalled();
   });
 
-  it("supplies star, exclude, and restore actions to flag-aware views", async () => {
-    const source = await readMainSource();
+  it("keeps a new live study session in place when an exited card's delayed rating finishes", async () => {
+    const pending = deferred();
+    const root = document.createElement("div");
+    const alert = vi.fn();
+    let ratings = 0;
+    const store = {
+      async init() {},
+      async getAllProgress() { return {}; },
+      async getAllWordFlags() { return {}; },
+      async getSettings() { return { autoplay: false, speechRate: 0.9, voiceId: "" }; },
+      async getDailyStats() { return {}; },
+      async rate() { ratings += 1; await pending.promise; return { stage: 1, wrong: false, knownStreak: 1 }; },
+    };
 
-    expect(source).toContain("renderWordCollection(page");
-    expect(source).toMatch(/renderWordCollection\([\s\S]*?toggleStar\(id\)[\s\S]*?getAllWordFlags\(\)[\s\S]*?renderCurrentRoute\(\)[\s\S]*?restore\(id\)[\s\S]*?getAllWordFlags\(\)[\s\S]*?renderCurrentRoute\(\)/);
-    expect(source).toMatch(/renderStudy\([\s\S]*?toggleStar\(id\)[\s\S]*?getAllWordFlags\(\)[\s\S]*?showStudy\(false\)[\s\S]*?exclude\(id\)/);
-  });
+    await main.bootstrap(root, {
+      catalog: twoListCatalog(),
+      store,
+      speech: fakeSpeech(),
+      dialogs: { alert, confirm: vi.fn() },
+    });
+    startList(root, "first");
+    root.querySelector("[data-reveal]").click();
+    root.querySelector('[data-rating="known"]').click();
+    expect(root.querySelector("[data-exit]").disabled).toBe(true);
 
-  it("routes both terminal study actions through the shared controller", async () => {
-    const source = await readMainSource();
+    root.querySelector("[data-exit]").dispatchEvent(new Event("click"));
+    root.querySelector("[data-back]").click();
+    startList(root, "second");
+    expect(root.querySelector(".study-toolbar").textContent).toContain("1 / 1");
+    expect(root.querySelector(".word-card").textContent).toContain("点击卡片查看答案");
 
-    expect(source).toMatch(/async function advanceStudy\(\)[\s\S]*?completedSessions/);
-    expect(source).toContain("const terminalStudy = createStudyTerminalController(");
-    expect(source).toMatch(/rate\(rating\)\s*\{\s*return terminalStudy\.rate\(word\.id, rating\);\s*\}/);
-    expect(source).toMatch(/exclude\(id\)\s*\{\s*return terminalStudy\.exclude\(id\);\s*\}/);
+    pending.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(ratings).toBe(1);
+    expect(root.querySelector(".study-toolbar").textContent).toContain("1 / 1");
+    expect(root.querySelector(".word-card").textContent).toContain("点击卡片查看答案");
+    expect(alert).not.toHaveBeenCalled();
   });
 });

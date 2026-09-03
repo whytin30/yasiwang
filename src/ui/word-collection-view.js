@@ -25,6 +25,13 @@ export function renderWordCollection(container, { mode, rows, practiceIds, query
   const mastered = mode === "mastered";
   const title = mastered ? "已掌握单词" : "收藏单词";
   const safeQuery = escapeHtml(query || "");
+  const activeElement = globalThis.document?.activeElement;
+  const restoreSearchFocus = mastered
+    && activeElement?.matches?.("[data-search]")
+    && container.contains?.(activeElement);
+  const selection = restoreSearchFocus
+    ? [activeElement.selectionStart, activeElement.selectionEnd, activeElement.selectionDirection]
+    : null;
 
   container.innerHTML = `
     <div class="section-heading"><div><p class="eyebrow dark">${mastered ? "MASTERED WORDS" : "STARRED WORDS"}</p><h2>${title}</h2></div><span>${rows.length} 个</span></div>
@@ -32,7 +39,14 @@ export function renderWordCollection(container, { mode, rows, practiceIds, query
     ${rows.length ? `<section class="collection-list">${rows.map((row) => wordRow(row, { showRestore: mastered })).join("")}</section>` : emptyState(mode)}`;
 
   container.querySelector("[data-practice]")?.addEventListener("click", () => actions.practice(practiceIds));
-  container.querySelector("[data-search]")?.addEventListener("input", (event) => actions.search(event.currentTarget.value));
-  container.querySelectorAll("[data-star]").forEach((button) => button.addEventListener("click", () => actions.toggleStar(button.dataset.star)));
-  container.querySelectorAll("[data-restore]").forEach((button) => button.addEventListener("click", () => actions.restore(button.dataset.restore)));
+  const searchInput = container.querySelector("[data-search]");
+  searchInput?.addEventListener("input", (event) => actions.search(event.currentTarget.value));
+  container.querySelectorAll("[data-star]").forEach((button) => button.addEventListener("click", () => actions.toggleStar(button.dataset.star, button)));
+  container.querySelectorAll("[data-restore]").forEach((button) => button.addEventListener("click", () => actions.restore(button.dataset.restore, button)));
+
+  if (restoreSearchFocus && searchInput) {
+    const [start, end, direction] = selection;
+    searchInput.focus();
+    searchInput.setSelectionRange(start, end, direction);
+  }
 }

@@ -18,9 +18,12 @@ async function keyedObject(db, storeName) {
 }
 
 async function updateFlags(database, wordId, patch) {
-  const current = { ...DEFAULT_FLAGS, ...await database.get("wordFlags", wordId) };
+  const transaction = database.transaction("wordFlags", "readwrite");
+  const flagsStore = transaction.objectStore("wordFlags");
+  const current = { ...DEFAULT_FLAGS, ...await flagsStore.get(wordId) };
   const next = { ...current, ...patch };
-  await database.put("wordFlags", next, wordId);
+  await flagsStore.put(next, wordId);
+  await transaction.done;
   return next;
 }
 

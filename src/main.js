@@ -1,10 +1,13 @@
 import "./styles.css";
 import catalog from "./data/catalog.json";
+import { createFlagMutationController } from "./controllers/flag-mutation-controller.js";
+import { createStudyTerminalController } from "./controllers/study-mutation-controller.js";
 import { createProgressStore } from "./data/progress-store.js";
 import { buildSession } from "./domain/session-builder.js";
 import { createBackup, restoreBackup, shareBackup, validateBackup } from "./services/backup-service.js";
 import { createSpeechService } from "./services/speech-service.js";
 import { renderLibrary } from "./ui/library-view.js";
+import { createPageNotifier } from "./ui/notification.js";
 import { renderSettings } from "./ui/settings-view.js";
 import { renderStats } from "./ui/stats-view.js";
 import { renderStudy } from "./ui/study-view.js";
@@ -12,56 +15,7 @@ import { buildMasteredRows, buildStarredRows } from "./ui/view-models.js";
 import { renderWordCollection } from "./ui/word-collection-view.js";
 import { renderWrong } from "./ui/wrong-view.js";
 
-export function createStudyTerminalController({
-  container,
-  rateWord,
-  excludeWord,
-  refreshWordFlags,
-  advanceStudy,
-  onError = () => {},
-}) {
-  let inFlight = false;
-
-  function setControlsDisabled(disabled) {
-    container.querySelectorAll("[data-rating], [data-exclude]").forEach((control) => {
-      control.disabled = disabled;
-    });
-  }
-
-  async function run(action) {
-    if (inFlight) return false;
-    inFlight = true;
-    setControlsDisabled(true);
-    try {
-      await action();
-      return true;
-    } catch (error) {
-      inFlight = false;
-      setControlsDisabled(false);
-      onError(error);
-      return false;
-    }
-  }
-
-  return {
-    rate(wordId, rating) {
-      return run(async () => {
-        await rateWord(wordId, rating);
-        await advanceStudy();
-      });
-    },
-    exclude(wordId) {
-      return run(async () => {
-        await excludeWord(wordId);
-        await refreshWordFlags();
-        await advanceStudy();
-      });
-    },
-    resetAfterRender() {
-      inFlight = false;
-    },
-  };
-}
+export { createFlagMutationController, createPageNotifier, createStudyTerminalController };
 
 export const routes = {
   library: { label: "词库", icon: "▦" },
@@ -71,16 +25,21 @@ export const routes = {
 };
 
 export function renderShell(root) {
-  root.innerHTML = `<section class="app-shell"><header class="topbar"><p class="eyebrow">IELTS · LISTEN & RECALL</p><h1>听见单词</h1></header><section class="page" id="page"><p class="loading">正在准备词库…</p></section><nav class="bottom-nav" aria-label="主导航">${Object.entries(routes).map(([key, route], index) => `<button type="button" data-route="${key}" class="nav-item${index === 0 ? " active" : ""}"><span aria-hidden="true">${route.icon}</span><span>${route.label}</span></button>`).join("")}</nav></section>`;
+  root.innerHTML = `<section class="app-shell"><header class="topbar"><p class="eyebrow">IELTS · LISTEN & RECALL</p><h1>听见单词</h1></header><section class="page" id="page"><p class="loading">正在准备词库…</p></section><div class="app-notice" data-notice role="status" aria-live="polite" hidden></div><nav class="bottom-nav" aria-label="主导航">${Object.entries(routes).map(([key, route], index) => `<button type="button" data-route="${key}" class="nav-item${index === 0 ? " active" : ""}"><span aria-hidden="true">${route.icon}</span><span>${route.label}</span></button>`).join("")}</nav></section>`;
 }
 
-async function bootstrap(root) {
+export async function bootstrap(root, {
+  catalog: catalogData = catalog,
+  store = createProgressStore(),
+  speech = createSpeechService(),
+  dialogs = globalThis.window,
+  notify: suppliedNotify,
+} = {}) {
   renderShell(root);
   const shell = root.querySelector(".app-shell");
   const page = root.querySelector("#page");
   const title = root.querySelector("h1");
-  const store = createProgressStore();
-  const speech = createSpeechService();
+  const notify = suppliedNotify ?? createPageNotifier(root);
   let progress = {};
   let wordFlags = {};
   let settings = {};
@@ -90,21 +49,27 @@ async function bootstrap(root) {
   let librarySubview = null;
   let collectionQuery = "";
   let study = null;
+  const flagMutations = createFlagMutationController({
+    persistence: store,
+    applySavedFlags(wordId, flags) {
+      wordFlags = { ...wordFlags, [wordId]: flags };
+    },
+    notify,
+  });
   const terminalStudy = createStudyTerminalController({
     container: page,
+    getCurrentToken() {
+      return study?.cardToken;
+    },
     async rateWord(wordId, rating) {
       progress[wordId] = await store.rate(wordId, rating);
     },
-    async excludeWord(wordId) {
-      await store.setExcluded(wordId, true);
-    },
-    async refreshWordFlags() {
-      wordFlags = await store.getAllWordFlags();
-    },
+    flagMutations,
     advanceStudy,
-    onError(error) {
-      window.alert(`无法保存学习结果：${error.message}`);
+    rerenderStudy(token) {
+      if (study?.cardToken === token) showStudy(false);
     },
+    notify,
   });
 
   try {
@@ -145,41 +110,39 @@ async function bootstrap(root) {
       if (librarySubview) {
         const mode = librarySubview;
         const collection = mode === "starred"
-          ? buildStarredRows(catalog, progress, wordFlags)
-          : { rows: buildMasteredRows(catalog, progress, wordFlags, collectionQuery), practiceIds: [] };
+          ? buildStarredRows(catalogData, progress, wordFlags)
+          : { rows: buildMasteredRows(catalogData, progress, wordFlags, collectionQuery), practiceIds: [] };
         title.textContent = mode === "starred" ? "我的收藏" : "已掌握";
         renderWordCollection(page, { mode, ...collection, query: collectionQuery }, {
           practice(ids) { beginStudy(ids); },
-          async toggleStar(id) {
-            await store.setStarred(id, wordFlags[id]?.starred !== true);
-            wordFlags = await store.getAllWordFlags();
-            renderCurrentRoute();
+          async toggleStar(id, control) {
+            const result = await flagMutations.star(id, wordFlags[id]?.starred !== true, control);
+            if (result.ok && currentRoute === "library" && librarySubview === mode) renderCurrentRoute();
           },
-          async restore(id) {
-            await store.setExcluded(id, false);
-            wordFlags = await store.getAllWordFlags();
-            renderCurrentRoute();
+          async restore(id, control) {
+            const result = await flagMutations.restore(id, control);
+            if (result.ok && currentRoute === "library" && librarySubview === mode) renderCurrentRoute();
           },
           search(query) { collectionQuery = query; renderCurrentRoute(); },
         });
         return;
       }
       title.textContent = selectedListId ? selectedListId : "听见单词";
-      renderLibrary(page, { catalog, progress, wordFlags, selectedListId }, {
+      renderLibrary(page, { catalog: catalogData, progress, wordFlags, selectedListId }, {
         openList(id) { selectedListId = id; librarySubview = null; renderCurrentRoute(); },
         closeList() { selectedListId = null; renderCurrentRoute(); },
         openStarred() { selectedListId = null; librarySubview = "starred"; collectionQuery = ""; renderCurrentRoute(); },
         openMastered() { selectedListId = null; librarySubview = "mastered"; collectionQuery = ""; renderCurrentRoute(); },
-        startList(id, newCount) { beginStudy(buildSession({ catalog, progressById: progress, wordFlagsById: wordFlags, listId: id, newCount })); },
-        startGlobal() { beginStudy(buildSession({ catalog, progressById: progress, wordFlagsById: wordFlags, listId: null })); },
+        startList(id, newCount) { beginStudy(buildSession({ catalog: catalogData, progressById: progress, wordFlagsById: wordFlags, listId: id, newCount })); },
+        startGlobal() { beginStudy(buildSession({ catalog: catalogData, progressById: progress, wordFlagsById: wordFlags, listId: null })); },
       });
     } else if (currentRoute === "wrong") {
-      renderWrong(page, { catalog, progress, wordFlags }, {
+      renderWrong(page, { catalog: catalogData, progress, wordFlags }, {
         practice(ids) { beginStudy(ids); },
         async remove(id) { await store.removeWrong(id); progress = await store.getAllProgress(); renderCurrentRoute(); },
       });
     } else if (currentRoute === "stats") {
-      renderStats(page, { catalog, progress, dailyStats });
+      renderStats(page, { catalog: catalogData, progress, dailyStats });
     } else {
       speech.loadVoices();
       renderSettings(page, settings, {
@@ -187,12 +150,12 @@ async function bootstrap(root) {
         previewVoice(voiceId) { speech.speak("vocabulary", { rate: settings.speechRate, voiceId }); },
         async exportBackup() {
           const snapshot = { progress, wordFlags, settings, dailyStats, meta: await store.getMeta() };
-          await shareBackup(createBackup(snapshot, { catalogVersion: catalog.version, listIds: catalog.lists.map((list) => list.id) }));
+          await shareBackup(createBackup(snapshot, { catalogVersion: catalogData.version, listIds: catalogData.lists.map((list) => list.id) }));
         },
         async importBackup(file) {
           try {
-            const result = validateBackup(JSON.parse(await file.text()), catalog);
-            if (!window.confirm(`可恢复 ${result.matchedWordCount} 个单词；${result.missingWordCount} 个无法匹配。是否覆盖当前进度？`)) return;
+            const result = validateBackup(JSON.parse(await file.text()), catalogData);
+            if (!dialogs.confirm(`可恢复 ${result.matchedWordCount} 个单词；${result.missingWordCount} 个无法匹配。是否覆盖当前进度？`)) return;
             await restoreBackup(store, result);
             [progress, wordFlags, settings, dailyStats] = await Promise.all([
               store.getAllProgress(),
@@ -200,13 +163,13 @@ async function bootstrap(root) {
               store.getSettings(),
               store.getDailyStats(),
             ]);
-            window.alert("备份恢复成功");
+            dialogs.alert("备份恢复成功");
             renderCurrentRoute();
-          } catch (error) { window.alert(`无法导入：${error.message}`); }
+          } catch (error) { dialogs.alert(`无法导入：${error.message}`); }
         },
         async clear() {
-          if (!window.confirm("确定要清空全部学习进度吗？")) return;
-          if (!window.confirm("此操作无法撤销。再次确认清空？")) return;
+          if (!dialogs.confirm("确定要清空全部学习进度吗？")) return;
+          if (!dialogs.confirm("此操作无法撤销。再次确认清空？")) return;
           await store.clearAll();
           [progress, wordFlags, settings, dailyStats] = await Promise.all([
             store.getAllProgress(),
@@ -221,47 +184,66 @@ async function bootstrap(root) {
   }
 
   function beginStudy(ids) {
-    if (!ids.length) { window.alert("当前没有需要学习的单词"); return; }
-    study = { ids: [...new Set(ids)], index: 0, revealed: false };
+    if (!ids.length) { dialogs.alert("当前没有需要学习的单词"); return; }
+    const sessionToken = {};
+    study = {
+      ids: [...new Set(ids)],
+      index: 0,
+      revealed: false,
+      sessionToken,
+      cardToken: { sessionToken, index: 0 },
+    };
     shell.classList.add("study-mode");
     showStudy(true);
-    terminalStudy.resetAfterRender();
   }
 
-  async function advanceStudy() {
-    study.index += 1;
-    study.revealed = false;
-    if (study.index >= study.ids.length) {
+  async function advanceStudy(originToken) {
+    const session = study;
+    if (!session || session.cardToken !== originToken) return false;
+    const nextIndex = session.index + 1;
+    if (nextIndex >= session.ids.length) {
       const meta = await store.getMeta();
+      if (study !== session || session.cardToken !== originToken) return false;
       await store.saveMeta({ completedSessions: (meta.completedSessions ?? 0) + 1 });
+      if (study !== session || session.cardToken !== originToken) return false;
       dailyStats = await store.getDailyStats();
-      window.alert("本次学习完成");
+      if (study !== session || session.cardToken !== originToken) return false;
+      dialogs.alert("本次学习完成");
       setRoute("library");
-      return;
+      return true;
     }
+    session.index = nextIndex;
+    session.revealed = false;
+    session.cardToken = { sessionToken: session.sessionToken, index: nextIndex };
     showStudy(settings.autoplay);
-    terminalStudy.resetAfterRender();
+    return true;
   }
 
   function showStudy(shouldSpeak = false) {
-    const wordId = study.ids[study.index];
-    const word = { ...catalog.words[wordId], ...wordFlags[wordId] };
-    renderStudy(page, { word, revealed: study.revealed, index: study.index, total: study.ids.length }, {
-      exit() { setRoute(currentRoute); },
+    const session = study;
+    if (!session) return;
+    const cardToken = session.cardToken;
+    const wordId = session.ids[session.index];
+    const word = { ...catalogData.words[wordId], ...wordFlags[wordId] };
+    renderStudy(page, { word, revealed: session.revealed, index: session.index, total: session.ids.length }, {
+      exit() { if (study?.cardToken === cardToken) setRoute(currentRoute); },
       replay() { speech.speak(word.word, { rate: settings.speechRate, voiceId: settings.voiceId }); },
-      reveal() { study.revealed = true; showStudy(false); },
-      async toggleStar(id) {
-        await store.setStarred(id, wordFlags[id]?.starred !== true);
-        wordFlags = await store.getAllWordFlags();
+      reveal() {
+        if (study?.cardToken !== cardToken) return;
+        study.revealed = true;
         showStudy(false);
       },
-      exclude(id) {
-        return terminalStudy.exclude(id);
+      toggleStar(id, control) {
+        return terminalStudy.star(cardToken, id, word.starred !== true, control);
+      },
+      exclude(id, control) {
+        return terminalStudy.exclude(cardToken, id, control);
       },
       rate(rating) {
-        return terminalStudy.rate(word.id, rating);
+        return terminalStudy.rate(cardToken, word.id, rating);
       },
     });
+    terminalStudy.afterRender(cardToken);
     if (shouldSpeak && settings.autoplay) speech.speak(word.word, { rate: settings.speechRate, voiceId: settings.voiceId });
   }
 

@@ -32,6 +32,62 @@ describe("backup service", () => {
     });
   });
 
+  it("omits fully default flag records from version-2 exports", () => {
+    const backup = createBackup(
+      {
+        progress: {},
+        wordFlags: {
+          hotel: { starred: false, excluded: false, excludedAt: null },
+          museum: { starred: true, excluded: false, excludedAt: null },
+        },
+        settings: {}, dailyStats: {}, meta: {},
+      },
+      { catalogVersion: "v1", listIds: [] },
+      0,
+    );
+
+    expect(backup.wordFlags).toEqual({
+      museum: { starred: true, excluded: false, excludedAt: null },
+    });
+  });
+
+  it("counts the original ID union but returns and restores only own catalog IDs", async () => {
+    const backup = createBackup(
+      {
+        progress: {
+          hotel: { stage: 3 },
+          unknownShared: { stage: 2 },
+        },
+        wordFlags: {
+          hotel: { starred: true, excluded: false, excludedAt: null },
+          unknownShared: { starred: true, excluded: false, excludedAt: null },
+          unknownFlag: { starred: false, excluded: true, excludedAt: 1234 },
+        },
+        settings: {}, dailyStats: {}, meta: {},
+      },
+      { catalogVersion: "v1", listIds: [] },
+      0,
+    );
+    const result = validateBackup(backup, { version: "v1", words: { hotel: null } });
+
+    expect(result).toMatchObject({
+      matchedWordCount: 1,
+      missingWordCount: 2,
+      newCatalogWordCount: 0,
+    });
+    expect(result.data.progress).toEqual({ hotel: { stage: 3 } });
+    expect(result.data.wordFlags).toEqual({
+      hotel: { starred: true, excluded: false, excludedAt: null },
+    });
+
+    const restored = [];
+    await restoreBackup({ replaceFromBackup: async (data) => restored.push(data) }, result);
+    expect(restored[0].progress).toEqual({ hotel: { stage: 3 } });
+    expect(restored[0].wordFlags).toEqual({
+      hotel: { starred: true, excluded: false, excludedAt: null },
+    });
+  });
+
   it("rejects malformed stages and unsupported versions", () => {
     const valid = createBackup(
       { progress: { hotel: { stage: 3 } }, settings: {}, dailyStats: {}, meta: {} },
@@ -49,6 +105,7 @@ describe("backup service", () => {
       0,
     );
     expect(() => validateBackup({ ...valid, wordFlags: { hotel: { starred: "yes", excluded: false, excludedAt: null } } }, { version: "v1", words: {} })).toThrow("Invalid starred");
+    expect(() => validateBackup({ ...valid, wordFlags: { hotel: { starred: true, excluded: "no", excludedAt: null } } }, { version: "v1", words: {} })).toThrow("Invalid excluded");
     expect(() => validateBackup({ ...valid, wordFlags: { hotel: { starred: true, excluded: false, excludedAt: "1234" } } }, { version: "v1", words: {} })).toThrow("Invalid excludedAt");
   });
 

@@ -1,9 +1,10 @@
 import "fake-indexeddb/auto";
+import { openDB } from "idb";
 import { describe, expect, it } from "vitest";
 import { createProgressStore } from "../src/data/progress-store.js";
 
-function makeStore() {
-  return createProgressStore({ dbName: `test-${crypto.randomUUID()}` });
+function makeStore(dbName = `test-${crypto.randomUUID()}`) {
+  return createProgressStore({ dbName });
 }
 
 describe("progress store", () => {
@@ -37,6 +38,65 @@ describe("progress store", () => {
     await store.setExcluded("w-new", false, 9999);
     expect((await store.getAllWordFlags())["w-new"]).toEqual({
       starred: true, excluded: false, excludedAt: null,
+    });
+  });
+
+  it("preserves both independent flag changes when star and exclude writes start together", async () => {
+    const store = makeStore();
+    await store.init();
+
+    await Promise.all([
+      store.setStarred("w-concurrent", true),
+      store.setExcluded("w-concurrent", true, 1234),
+    ]);
+
+    expect((await store.getAllWordFlags())["w-concurrent"]).toEqual({
+      starred: true,
+      excluded: true,
+      excludedAt: 1234,
+    });
+  });
+
+  it("upgrades a version-1 database without rewriting progress and makes word flags usable", async () => {
+    const dbName = `legacy-${crypto.randomUUID()}`;
+    const legacyDatabase = await openDB(dbName, 1, {
+      upgrade(database) {
+        for (const name of ["progress", "settings", "dailyStats", "meta"]) {
+          database.createObjectStore(name);
+        }
+      },
+    });
+    const legacyProgress = { stage: 4, wrong: true, knownStreak: 1, nextReviewAt: 5678 };
+    await legacyDatabase.put("progress", legacyProgress, "w-legacy");
+    legacyDatabase.close();
+
+    const store = makeStore(dbName);
+    await store.init();
+    await store.setStarred("w-legacy", true);
+
+    expect((await store.getAllProgress())["w-legacy"]).toEqual(legacyProgress);
+    expect((await store.getAllWordFlags())["w-legacy"]).toEqual({
+      starred: true,
+      excluded: false,
+      excludedAt: null,
+    });
+  });
+
+  it("treats an omitted wordFlags backup field as empty in the real store", async () => {
+    const store = makeStore();
+    await store.init();
+    await store.setStarred("stale", true);
+
+    await store.replaceFromBackup({
+      progress: { restored: { stage: 2, wrong: false, knownStreak: 0 } },
+      settings: {},
+      dailyStats: {},
+      meta: {},
+    });
+    await store.setExcluded("restored", true, 4321);
+
+    expect(await store.getAllWordFlags()).toEqual({
+      restored: { starred: false, excluded: true, excludedAt: 4321 },
     });
   });
 
