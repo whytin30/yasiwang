@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-09-03T03:01:57.941Z",
+  "generatedAt": "2026-09-03T03:04:54.814Z",
   "entries": {
     "w-e4ba5cbd251c98e6": {
       "word": "bananas",
@@ -23,6 +23,138 @@
       "licenseUrl": "https://creativecommons.org/licenses/by/3.0/us/deed.en",
       "sha256": "74801a86f27cce6d5a0e29c0aed6ddac53fa52e6faab19bd0b9ff291817f81f5",
       "bytes": 8220
+    },
+    "w-a05744e1bf9b659d": {
+      "word": "accommodation",
+      "path": "/audio/words/911b6946e7b429d824825427.mp3",
+      "accent": "en-US",
+      "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:LL-Q1860_(eng)-Vealhurl-accommodation.wav",
+      "author": "Speaker: Vealhurl Recorder: Vealhurl",
+      "licenseName": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "sha256": "6f72cfe04897cacf68451816f855d701eed1d8c54a4f0fa675556d5b3519bb91",
+      "bytes": 9309
+    },
+    "w-e622da235a569773": {
+      "word": "venue",
+      "path": "/audio/words/fa299a5ce2b8fc42999854c4.mp3",
+      "accent": "en-US",
+      "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:LL-Q1860_(eng)-Vealhurl-venue.wav",
+      "author": "Speaker: Vealhurl Recorder: Vealhurl",
+      "licenseName": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "sha256": "b799859edd6fa290a510d564c7cd5fdfbac02d44054ad4f5320a719d88d92b71",
+      "bytes": 7293
+    },
+    "w-fe30030e102ecf8f": {
+      "word": "tutorial",
+      "path": "/audio/words/c513995120af43eb18d6a2c3.mp3",
+      "accent": "en-US",
+      "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:LL-Q1860_(eng)-Vealhurl-tutorial.wav",
+      "author": "Speaker: Vealhurl Recorder: Vealhurl",
+      "licenseName": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "sha256": "16703580b451dbc70beac093a64bc587c172ce008790842063421244ede19e28",
+      "bytes": 7293
+    },
+    "w-747a8f398395dde8": {
+      "word": "website",
+      "path": "/audio/words/c898e2b99bde043a9c10dade.mp3",
+      "accent": "en-US",
+      "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:LL-Q1860_(eng)-Vealhurl-website.wav",
+      "author": "Speaker: Vealhurl Recorder: Vealhurl",
+      "licenseName": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "sha256": "887ca2ebb6fbcb167411df999eaa992dfa47669f294a87dba10fe9885db199b9",
+      "bytes": 8301
+    },
+    "w-49d4843163a72a45": {
+      "word": "statistics",
+      "path": "/audio/words/f4af6f15be250f43f1674374.mp3",
+      "accent": "en-US",
+      "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:En-us-statistics.ogg",
+      "author": "Sylvanmoon",
+      "licenseName": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "sha256": "a57e0717ac6f2407b2b311e425f67c5fb7e4cc7bf6a92627b07b230291bb0f29",
+      "bytes": 8560
+    },
+    "w-1d0823302ee06866": {
+      "word": "metallurgy",
+      "path": "/audio/words/2d621a7a1b672af0b16673ed.mp3",
+      "accent": "en-US",
+      "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:LL-Q1860_(eng)-Vininn126-metallurgy.wav",
+      "author": "Speaker: Vininn126 Recorder: Vininn126",
+      "licenseName": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "sha256": "d6a3361bd26f87c035845ad6a53caeeea97b58bc667ba6a8f775bd530e684fab",
+      "bytes": 7293
+    },
+    "w-71ca7d932e5a9bea": {
+      "word": "rubbish",
+      "path": "/audio/words/1fd40d5c03fdb7009dbdbdc7.mp3",
+      "accent": "en-US",
+      "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:En-au-rubbish.ogg",
+      "author": "Commander Keane",
+      "licenseName": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "sha256": "e741090548a20d936fa1eb31798fa5b1ddab80cba3f0f7c0f21699c76c919644",
+      "bytes": 14359
+    },
+    "w-49674618a290b8b3": {
+      "word": "diving",
+      "path": "/audio/words/074d761d21f9f616be326717.mp3",
+      "accent": "en-US",
+      "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:LL-Q1860_(eng)-Vealhurl-diving.wav",
+      "author": "Speaker: Vealhurl Recorder: Vealhurl",
+      "licenseName": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "sha256": "ebddd81deeebe86f5cee6fb868710e7205f0b6b4a88172adac3b71729908a2c5",
+      "bytes": 6285
+    },
+    "w-af3a1bb312bf8430": {
+      "word": "organization",
+      "path": "/audio/words/58cd7379b0b06baf027b0584.mp3",
+      "accent": "en-US",
+      "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:LL-Q1860_(eng)-Vealhurl-organization.wav",
+      "author": "Speaker: Vealhurl Recorder: Vealhurl",
+      "licenseName": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "sha256": "53a079a45dae95da9a4ce69328d23a407dc6d56817d40e3a940784ebf7d361d8",
+      "bytes": 9309
+    },
+    "w-ecd1378bc9dc1300": {
+      "word": "proposal",
+      "path": "/audio/words/1eafc0d70829ca732b2f93ab.mp3",
+      "accent": "en-GB",
+      "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:LL-Q1860_(eng)-I_learned_some_phrases-proposal.wav",
+      "author": "Speaker: I learned some phrases Recorder: I learned some phrases",
+      "licenseName": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "sha256": "ffbfc8383d076fff314e9d92fcc0e9403a2cf087afcd7fd00776ab4b91f4b507",
+      "bytes": 7293
+    },
+    "w-1869c9d2a11e8ecd": {
+      "word": "fair",
+      "path": "/audio/words/6937c0827aac99fbc185afed.mp3",
+      "accent": "en-US",
+      "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:LL-Q1860_(eng)-Naomi_Persephone_Amethyst_(NaomiAmethyst)-fair.wav",
+      "author": "Speaker: Naomi Persephone Amethyst Recorder: NaomiAmethyst",
+      "licenseName": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "sha256": "59e88058e815875bbe30a025515fdd99c9d8b6593830743f98508f1c9b07af96",
+      "bytes": 5421
+    },
+    "w-81e901b4262cabd9": {
+      "word": "diploma",
+      "path": "/audio/words/28bd92e65f5543bfac153faf.mp3",
+      "accent": "en-GB",
+      "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:En-uk-diploma.ogg",
+      "author": "Association Shtooka, Judith Franck",
+      "licenseName": "CC BY 3.0 us",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/us/deed.en",
+      "sha256": "67dc8d0424fe998717f66364135127298c0cf02d1d9f69fbda7790fd1a60358e",
+      "bytes": 8847
     }
   }
 }

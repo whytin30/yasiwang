@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { execFile as execFileCallback } from "node:child_process";
 import { promisify } from "node:util";
-import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chooseBritishPronunciation, fetchCommonsFile, fetchCommonsFileByTitle, isAllowedLicense, parseCommonsPageId, parseWiktionaryAudioTemplates } from "./lib/pronunciation-source.mjs";
@@ -28,35 +28,67 @@ async function findWiktionaryRecording(word, fetchImpl) {
   return null;
 }
 
+async function acquireWord(word, { entries, audioDir, fetchImpl, transcode, freeDictionary }) {
+  try {
+    let commons = null;
+    try {
+      if (!freeDictionary.available) throw new Error("Free Dictionary temporarily unavailable");
+      const dictionary = await retry(() => fetchImpl(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(word.word)}`, { headers: API_HEADERS }));
+      if (dictionary.ok) {
+        const definitions = await dictionary.json(); const phonetics = definitions.flatMap((entry) => entry.phonetics ?? []); const chosen = chooseBritishPronunciation(phonetics);
+        if (chosen) commons = await fetchCommonsFile(parseCommonsPageId(chosen.sourceUrl), (request) => fetchImpl(request, { headers: API_HEADERS }));
+      }
+    } catch { freeDictionary.available = false; /* direct Wiktionary is the verified fallback */ }
+    commons ??= await findWiktionaryRecording(word.word, fetchImpl);
+    if (!commons) return { kind: "missing" };
+    const file = join(audioDir, outputName(word.id)); const prior = entries[word.id];
+    if (prior?.sourcePageUrl === commons.sourcePageUrl) { try { const bytes = await readFile(file); if (sha256(bytes) === prior.sha256) return { kind: "resumed" }; } catch { /* recreate missing asset */ } }
+    const media = await retry(() => fetchImpl(commons.downloadUrl)); if (!media.ok) throw new Error(`media HTTP ${media.status}`);
+    const input = `${file}.source`; const temp = `${file}.tmp.mp3`; await writeFile(input, Buffer.from(await media.arrayBuffer()));
+    try {
+      await transcode(input, temp); const bytes = await readFile(temp); await rename(temp, file);
+      return { kind: "licensed", entry: { word: word.word, path: `/audio/words/${outputName(word.id)}`, accent: commons.accent ?? "en-GB", sourcePageUrl: commons.sourcePageUrl, author: commons.author, licenseName: commons.licenseName, licenseUrl: commons.licenseUrl, sha256: sha256(bytes), bytes: bytes.length } };
+    } finally { await rm(input, { force: true }); await rm(temp, { force: true }); }
+  } catch { return { kind: "error" }; }
+}
+
 export async function buildPronunciationCatalog({ catalog, rootDir = root, fetchImpl = fetch, transcode = defaultTranscode, words, limit } = {}) {
   const sourceCatalog = catalog ?? await readJson(join(rootDir, "src/data/catalog.json"), { words: {} });
   const manifestPath = join(rootDir, "src/data/audio-manifest.json"); const audioDir = join(rootDir, "pwa-public/audio/words");
   await mkdir(audioDir, { recursive: true }); const oldManifest = await readJson(manifestPath, { version: 1, entries: {} });
   const manifest = { version: 1, generatedAt: new Date().toISOString(), entries: { ...oldManifest.entries } }; const target = Object.values(sourceCatalog.words ?? {}).filter((word) => !words || words.includes(word.word)).slice(0, limit ?? Infinity);
   const summary = { total: target.length, licensed: 0, missing: 0, errors: 0, resumed: 0 };
-  let freeDictionaryAvailable = true;
-  for (const word of target) {
-    try {
-      let commons = null;
-      try {
-        if (!freeDictionaryAvailable) throw new Error("Free Dictionary temporarily unavailable");
-        const dictionary = await retry(() => fetchImpl(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(word.word)}`, { headers: API_HEADERS }));
-        if (dictionary.ok) {
-          const definitions = await dictionary.json(); const phonetics = definitions.flatMap((entry) => entry.phonetics ?? []); const chosen = chooseBritishPronunciation(phonetics);
-          if (chosen) commons = await fetchCommonsFile(parseCommonsPageId(chosen.sourceUrl), (request) => fetchImpl(request, { headers: API_HEADERS }));
-        }
-      } catch { freeDictionaryAvailable = false; /* direct Wiktionary is the verified fallback */ }
-      commons ??= await findWiktionaryRecording(word.word, fetchImpl);
-      if (!commons) { summary.missing += 1; continue; }
-      const file = join(audioDir, outputName(word.id)); const prior = manifest.entries[word.id];
-      if (prior?.sourcePageUrl === commons.sourcePageUrl) { try { const bytes = await readFile(file); if (sha256(bytes) === prior.sha256) { summary.resumed += 1; summary.licensed += 1; continue; } } catch { /* recreate missing asset */ } }
-      const media = await retry(() => fetchImpl(commons.downloadUrl)); if (!media.ok) throw new Error(`media HTTP ${media.status}`);
-      const input = `${file}.source`; const temp = `${file}.tmp.mp3`; await writeFile(input, Buffer.from(await media.arrayBuffer()));
-      try { await transcode(input, temp); const bytes = await readFile(temp); await rename(temp, file); manifest.entries[word.id] = { word: word.word, path: `/audio/words/${outputName(word.id)}`, accent: commons.accent ?? "en-GB", sourcePageUrl: commons.sourcePageUrl, author: commons.author, licenseName: commons.licenseName, licenseUrl: commons.licenseUrl, sha256: sha256(bytes), bytes: bytes.length }; summary.licensed += 1; } finally { await rm(input, { force: true }); await rm(temp, { force: true }); }
-    } catch { summary.errors += 1; }
-    await atomicJson(manifestPath, manifest);
+  const freeDictionary = { available: true };
+  const results = new Array(target.length);
+  let nextIndex = 0;
+  let nextToMerge = 0;
+  let pendingPersist = 0;
+  let wakeCoordinator;
+  const signalCoordinator = () => { wakeCoordinator?.(); wakeCoordinator = undefined; };
+  const worker = async () => {
+    while (nextIndex < target.length) {
+      const index = nextIndex;
+      nextIndex += 1;
+      results[index] = await acquireWord(target[index], { entries: manifest.entries, audioDir, fetchImpl, transcode, freeDictionary });
+      signalCoordinator();
+    }
+  };
+  const workers = Array.from({ length: Math.min(3, target.length) }, () => worker());
+  while (nextToMerge < target.length) {
+    while (results[nextToMerge]) {
+      const result = results[nextToMerge]; const word = target[nextToMerge];
+      if (result.kind === "licensed") { manifest.entries[word.id] = result.entry; summary.licensed += 1; }
+      else if (result.kind === "resumed") { summary.resumed += 1; summary.licensed += 1; }
+      else summary[result.kind === "missing" ? "missing" : "errors"] += 1;
+      nextToMerge += 1;
+      pendingPersist += 1;
+      if (pendingPersist === 3) { await atomicJson(manifestPath, manifest); pendingPersist = 0; }
+    }
+    if (nextToMerge < target.length) await new Promise((resolve) => { wakeCoordinator = resolve; });
   }
-  await atomicJson(manifestPath, manifest); return { ...manifest, summary };
+  await Promise.all(workers);
+  if (pendingPersist > 0 || target.length === 0) await atomicJson(manifestPath, manifest);
+  return { ...manifest, summary };
 }
 
 export async function verifyPronunciationCatalog({ rootDir = root } = {}) {
