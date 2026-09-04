@@ -9,6 +9,7 @@ import { buildSession } from "./domain/session-builder.js";
 import { createBackup, restoreBackup, shareBackup, validateBackup } from "./services/backup-service.js";
 import { createSpeechService } from "./services/speech-service.js";
 import { createAudioService } from "./services/audio-service.js";
+import { createGistSyncService } from "./services/gist-sync-service.js";
 import { clearAudioCache, reconcileAudioCache } from "./services/audio-cache-service.js";
 import { renderLibrary } from "./ui/library-view.js";
 import { createPageNotifier } from "./ui/notification.js";
@@ -39,6 +40,7 @@ export async function bootstrap(root, {
   speech = createSpeechService(),
   audio = createAudioService({ manifest: audioManifest, fallbackSpeech: speech }),
   audioCacheStore = createAudioCacheStore(),
+  gistSync = createGistSyncService(),
   dialogs = globalThis.window,
   notify: suppliedNotify,
 } = {}) {
@@ -51,6 +53,8 @@ export async function bootstrap(root, {
   let wordFlags = {};
   let settings = {};
   let dailyStats = {};
+  let cloudSync = { token: "", gistId: "", auto: false, lastSyncedAt: 0 };
+  let cloudTimer = null;
   let currentRoute = "library";
   let selectedListId = null;
   let librarySubview = null;
@@ -61,6 +65,7 @@ export async function bootstrap(root, {
     persistence: store,
     applySavedFlags(wordId, flags) {
       wordFlags = { ...wordFlags, [wordId]: flags };
+      scheduleCloudBackup();
     },
     notify,
   });
@@ -71,6 +76,7 @@ export async function bootstrap(root, {
     },
     async rateWord(wordId, rating) {
       progress[wordId] = await store.rate(wordId, rating);
+      scheduleCloudBackup();
     },
     flagMutations,
     advanceStudy,
@@ -82,15 +88,45 @@ export async function bootstrap(root, {
 
   try {
     await store.init();
-    [progress, wordFlags, settings, dailyStats] = await Promise.all([
+    [progress, wordFlags, settings, dailyStats, cloudSync] = await Promise.all([
       store.getAllProgress(),
       store.getAllWordFlags(),
       store.getSettings(),
       store.getDailyStats(),
+      store.getCloudSync?.() ?? cloudSync,
     ]);
   } catch (error) {
     page.innerHTML = `<section class="error-state"><h2>无法打开本地学习记录</h2><p>${error.message}</p><button class="secondary-button" onclick="location.reload()">重新加载</button></section>`;
     return;
+  }
+
+  async function createCurrentBackup() {
+    return createBackup({
+      progress: await store.getAllProgress(),
+      wordFlags: await store.getAllWordFlags(),
+      settings: await store.getSettings(),
+      dailyStats: await store.getDailyStats(),
+      meta: await store.getMeta(),
+    }, { catalogVersion: catalogData.version, listIds: catalogData.lists.map((list) => list.id) });
+  }
+
+  async function pushCloud({ announce = false } = {}) {
+    try {
+      const result = await gistSync.push({ token: cloudSync.token, gistId: cloudSync.gistId, backup: await createCurrentBackup() });
+      cloudSync = await store.saveCloudSync({ gistId: result.gistId, lastSyncedAt: Date.now() });
+      if (announce) notify("进度已备份到私有 GitHub Gist。", "success");
+      if (currentRoute === "settings" && !settingsSubview) await renderCurrentRoute();
+      return true;
+    } catch (error) {
+      notify(`GitHub 同步失败：${error.message}`);
+      return false;
+    }
+  }
+
+  function scheduleCloudBackup() {
+    if (!cloudSync.auto || !cloudSync.token) return;
+    if (cloudTimer) clearTimeout(cloudTimer);
+    cloudTimer = setTimeout(() => { cloudTimer = null; pushCloud(); }, 3000);
   }
 
   function updateNavigation() {
@@ -148,7 +184,7 @@ export async function bootstrap(root, {
     } else if (currentRoute === "wrong") {
       renderWrong(page, { catalog: catalogData, progress, wordFlags }, {
         practice(ids) { beginStudy(ids); },
-        async remove(id) { await store.removeWrong(id); progress = await store.getAllProgress(); renderCurrentRoute(); },
+        async remove(id) { await store.removeWrong(id); progress = await store.getAllProgress(); scheduleCloudBackup(); renderCurrentRoute(); },
       });
     } else if (currentRoute === "stats") {
       renderStats(page, { catalog: catalogData, progress, dailyStats });
@@ -164,13 +200,12 @@ export async function bootstrap(root, {
       speech.loadVoices();
       const audioCacheStats = await reconcileAudioCache(globalThis.caches, audioCacheStore);
       renderSettings(page, settings, {
-        async save(patch) { settings = await store.saveSettings(patch); renderCurrentRoute(); },
-        previewVoice(voiceId) { speech.speak("vocabulary", { rate: settings.speechRate, voiceId }); },
+        async save(patch) { settings = await store.saveSettings(patch); scheduleCloudBackup(); renderCurrentRoute(); },
+        previewVoice(voiceId) { audio.play({ id: "__preview", word: "vocabulary" }, { rate: settings.speechRate, voiceId, engine: settings.audioEngine, accent: settings.accent }); },
         async clearAudioCache() { if (!dialogs.confirm("清理已缓存的词典发音？学习记录不会删除。")) return; await clearAudioCache(globalThis.caches, audioCacheStore); renderCurrentRoute(); },
         openAttributions() { settingsSubview = "attributions"; collectionQuery = ""; renderCurrentRoute(); },
         async exportBackup() {
-          const snapshot = { progress, wordFlags, settings, dailyStats, meta: await store.getMeta() };
-          await shareBackup(createBackup(snapshot, { catalogVersion: catalogData.version, listIds: catalogData.lists.map((list) => list.id) }));
+          await shareBackup(await createCurrentBackup());
         },
         async importBackup(file) {
           try {
@@ -184,8 +219,35 @@ export async function bootstrap(root, {
               store.getDailyStats(),
             ]);
             dialogs.alert("备份恢复成功");
+            scheduleCloudBackup();
             renderCurrentRoute();
           } catch (error) { dialogs.alert(`无法导入：${error.message}`); }
+        },
+        async saveCloudSync(patch) {
+          cloudSync = await store.saveCloudSync(patch);
+          if (patch.auto) scheduleCloudBackup();
+          if (patch.auto === false && cloudTimer) { clearTimeout(cloudTimer); cloudTimer = null; }
+          renderCurrentRoute();
+        },
+        async testCloudSync() {
+          try {
+            const { login } = await gistSync.testConnection(cloudSync.token);
+            notify(`GitHub 连接成功：@${login}`, "success");
+          } catch (error) { notify(`GitHub 连接失败：${error.message}`); }
+        },
+        pushCloud() { return pushCloud({ announce: true }); },
+        async pullCloud() {
+          if (!dialogs.confirm("云端进度将覆盖本机当前进度。建议先导出一份本地备份，是否继续？")) return;
+          try {
+            const result = validateBackup(await gistSync.pull(cloudSync), catalogData);
+            await restoreBackup(store, result);
+            cloudSync = await store.saveCloudSync({ lastSyncedAt: Date.now() });
+            [progress, wordFlags, settings, dailyStats] = await Promise.all([
+              store.getAllProgress(), store.getAllWordFlags(), store.getSettings(), store.getDailyStats(),
+            ]);
+            notify(`已从云端恢复 ${result.matchedWordCount} 个单词。`, "success");
+            renderCurrentRoute();
+          } catch (error) { notify(`云端恢复失败：${error.message}`); }
         },
         async clear() {
           if (!dialogs.confirm("确定要清空全部学习进度吗？")) return;
@@ -197,9 +259,10 @@ export async function bootstrap(root, {
             store.getSettings(),
             store.getDailyStats(),
           ]);
+          scheduleCloudBackup();
           renderCurrentRoute();
         },
-      }, speech.getVoices(), audioCacheStats);
+      }, speech.getVoices(), audioCacheStats, cloudSync);
     }
   }
 
@@ -225,6 +288,7 @@ export async function bootstrap(root, {
       const meta = await store.getMeta();
       if (study !== session || session.cardToken !== originToken) return false;
       await store.saveMeta({ completedSessions: (meta.completedSessions ?? 0) + 1 });
+      scheduleCloudBackup();
       if (study !== session || session.cardToken !== originToken) return false;
       dailyStats = await store.getDailyStats();
       if (study !== session || session.cardToken !== originToken) return false;
@@ -247,7 +311,7 @@ export async function bootstrap(root, {
     const word = { ...catalogData.words[wordId], ...wordFlags[wordId] };
     renderStudy(page, { word, revealed: session.revealed, index: session.index, total: session.ids.length }, {
       exit() { if (study?.cardToken === cardToken) setRoute(currentRoute); },
-      replay() { audio.play(word, { rate: settings.speechRate, voiceId: settings.voiceId }); },
+      replay() { audio.play(word, { rate: settings.speechRate, voiceId: settings.voiceId, engine: settings.audioEngine, accent: settings.accent }); },
       reveal() {
         if (study?.cardToken !== cardToken) return;
         study.revealed = true;
@@ -264,7 +328,7 @@ export async function bootstrap(root, {
       },
     });
     terminalStudy.afterRender(cardToken);
-    if (shouldSpeak && settings.autoplay) audio.play(word, { rate: settings.speechRate, voiceId: settings.voiceId });
+    if (shouldSpeak && settings.autoplay) audio.play(word, { rate: settings.speechRate, voiceId: settings.voiceId, engine: settings.audioEngine, accent: settings.accent });
   }
 
   root.querySelectorAll("[data-route]").forEach((button) => button.addEventListener("click", () => setRoute(button.dataset.route)));

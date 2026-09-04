@@ -135,6 +135,12 @@ h2 { margin-bottom: 8px; font-family: Georgia, "Songti SC", serif; font-size: 27
 .settings-list .voice-row { align-items: flex-start; flex-direction: column; }
 .settings-list select { width: 100%; padding: 12px; color: #173b42; background: #f5f8f5; border: 1px solid #cbdad4; border-radius: 13px; }
 .settings-list .voice-preview { margin: 12px 0 2px; }
+.cloud-sync .stacked-field { display: grid; gap: 6px; margin: 13px 0; color: #526967; font-size: 13px; }
+.cloud-sync input:not([type="checkbox"]) { width: 100%; min-height: 44px; padding: 11px 12px; color: #173b42; background: #f5f8f5; border: 1px solid #cbdad4; border-radius: 12px; }
+.cloud-sync .sync-toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 15px 0 5px; }
+.cloud-sync .sync-toggle span { display: flex; flex-direction: column; }
+.cloud-sync .sync-toggle small { color: #748583; }
+.sync-status { margin: 10px 0 2px; font-size: 12px; }
 .danger-zone { border-color: #eedbd7; }
 
 @media (min-width: 620px) { .list-grid { grid-template-columns: repeat(3, 1fr); } }

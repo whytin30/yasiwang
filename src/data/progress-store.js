@@ -1,8 +1,9 @@
 import { openDB } from "idb";
 import { rateProgress } from "../domain/scheduler.js";
 
-const DEFAULT_SETTINGS = Object.freeze({ autoplay: true, speechRate: 0.9, voiceId: "" });
+const DEFAULT_SETTINGS = Object.freeze({ autoplay: true, speechRate: 0.9, voiceId: "", audioEngine: "online", accent: "en-GB" });
 const DEFAULT_FLAGS = Object.freeze({ starred: false, excluded: false, excludedAt: null });
+const DEFAULT_CLOUD_SYNC = Object.freeze({ token: "", gistId: "", auto: false, lastSyncedAt: 0 });
 
 function localDay(timestamp) {
   const date = new Date(timestamp);
@@ -30,9 +31,9 @@ async function updateFlags(database, wordId, patch) {
 export function createProgressStore({ dbName = "vocabulary-progress" } = {}) {
   let databasePromise;
   const getDatabase = () => {
-    databasePromise ??= openDB(dbName, 2, {
+    databasePromise ??= openDB(dbName, 3, {
       upgrade(database) {
-        for (const name of ["progress", "settings", "dailyStats", "meta", "wordFlags"]) {
+        for (const name of ["progress", "settings", "dailyStats", "meta", "wordFlags", "cloudSync"]) {
           if (!database.objectStoreNames.contains(name)) database.createObjectStore(name);
         }
       },
@@ -98,6 +99,18 @@ export function createProgressStore({ dbName = "vocabulary-progress" } = {}) {
       const database = await getDatabase();
       const next = { ...await this.getSettings(), ...patch };
       await database.put("settings", next, "value");
+      return next;
+    },
+
+    async getCloudSync() {
+      const database = await getDatabase();
+      return { ...DEFAULT_CLOUD_SYNC, ...await database.get("cloudSync", "value") };
+    },
+
+    async saveCloudSync(patch) {
+      const database = await getDatabase();
+      const next = { ...await this.getCloudSync(), ...patch };
+      await database.put("cloudSync", next, "value");
       return next;
     },
 

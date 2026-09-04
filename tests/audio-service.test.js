@@ -32,4 +32,36 @@ describe("audio service", () => {
     await created[0].error(); await created[0].error();
     expect(fallbackSpeech.speak).toHaveBeenCalledTimes(1);
   });
+
+  it("uses Youdao online British pronunciation when requested and no bundled recording exists", async () => {
+    const created = [];
+    function RecordingAudio(url) { FakeAudio.call(this); this.src = url; created.push(this); }
+    const fallbackSpeech = { speak: vi.fn(), stop: vi.fn() };
+    const audio = createAudioService({ manifest: { entries: {} }, fallbackSpeech, AudioCtor: RecordingAudio, cacheStorage: null });
+
+    await expect(audio.play({ id: "hello", word: "hello world" }, { engine: "online", accent: "en-GB" })).resolves.toBe("online");
+
+    expect(created[0].src).toBe("https://dict.youdao.com/dictvoice?audio=hello%20world&type=1");
+    expect(fallbackSpeech.speak).not.toHaveBeenCalled();
+  });
+
+  it("uses American online pronunciation type 2 and falls back to system speech on failure", async () => {
+    function FailedOnlineAudio(url) { FakeAudio.call(this); this.src = url; this.play = vi.fn().mockRejectedValue(new Error("offline")); }
+    const fallbackSpeech = { speak: vi.fn(), stop: vi.fn() };
+    const audio = createAudioService({ manifest: { entries: {} }, fallbackSpeech, AudioCtor: FailedOnlineAudio, cacheStorage: null });
+
+    await expect(audio.play({ id: "color", word: "color" }, { engine: "online", accent: "en-US" })).resolves.toBe("system");
+
+    expect(fallbackSpeech.speak).toHaveBeenCalledWith("color", expect.objectContaining({ accent: "en-US" }));
+  });
+
+  it("bypasses network audio when the system engine is selected", async () => {
+    const AudioCtor = vi.fn(FakeAudio);
+    const fallbackSpeech = { speak: vi.fn(), stop: vi.fn() };
+    const audio = createAudioService({ manifest: { entries: {} }, fallbackSpeech, AudioCtor, cacheStorage: null });
+
+    await expect(audio.play({ id: "hotel", word: "hotel" }, { engine: "system" })).resolves.toBe("system");
+
+    expect(AudioCtor).not.toHaveBeenCalled();
+  });
 });

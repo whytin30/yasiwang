@@ -127,4 +127,16 @@ describe("progress store", () => {
     await store.removeWrong("w-hotel");
     expect((await store.getAllProgress())["w-hotel"]).toMatchObject({ stage: 0, wrong: false, knownStreak: 0 });
   });
+
+  it("stores GitHub sync credentials separately from learning backups", async () => {
+    const store = makeStore();
+    await store.init();
+    await store.saveCloudSync({ token: "secret", gistId: "gist-1", auto: true });
+    await store.replaceFromBackup({ progress: {}, settings: {}, dailyStats: {}, meta: {}, wordFlags: {} });
+
+    expect(await store.getCloudSync()).toMatchObject({ token: "secret", gistId: "gist-1", auto: true });
+
+    await store.clearAll();
+    expect(await store.getCloudSync()).toMatchObject({ token: "secret", gistId: "gist-1", auto: true });
+  });
 });

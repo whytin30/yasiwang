@@ -40,6 +40,8 @@ describe("portable PWA paths", () => {
       expect(config).toContain("CacheFirst");
       expect(config).toContain("AUDIO_CACHE_NAME");
       expect(config).toContain("audio/words");
+      expect(config).toContain("dict.youdao.com");
+      expect(config).toContain("statuses: [0, 200]");
       expect(config.match(/globPatterns:\s*\[([^\]]+)\]/)?.[1]).not.toContain("mp3");
     }
   });
