@@ -82,7 +82,7 @@ h2 { margin-bottom: 8px; font-family: Georgia, "Songti SC", serif; font-size: 27
 .sound-orbit { display: grid; width: 90px; height: 90px; place-items: center; color: #fff; background: #176b65; border: 13px solid #d7ebe4; border-radius: 50%; font-size: 30px; }
 .listen-label { font-family: Georgia, "Songti SC", serif; font-size: 27px; }
 .tap-label { color: #78908c; font-size: 13px; }
-.answer-word { overflow-wrap: anywhere; font-family: Georgia, serif; font-size: clamp(34px, 10vw, 58px); font-weight: 700; }
+.answer-word { overflow-wrap: anywhere; font-family: Georgia, serif; font-size: clamp(42px, 13vw, 68px); font-weight: 700; }
 .answer-phonetic { color: #52736f; font-size: 18px; }
 .answer-definition { font-size: 22px; text-align: center; }
 .replay-button { width: 100%; min-height: 54px; margin-top: 14px; color: #fff; background: #245c62; border: 1px solid #5d8583; border-radius: 16px; font-weight: 700; }
@@ -94,6 +94,7 @@ h2 { margin-bottom: 8px; font-family: Georgia, "Songti SC", serif; font-size: 27
 .rating.known { color: #155e55; background: #d8ebe4; }
 .word-star-button { position: absolute; top: 11px; right: 11px; width: 44px; padding: 4px; color: #176b65; background: #e5f0ec; font-size: 22px; }
 .study-actions { flex: 0 0 auto; margin-top: auto; }
+.study-actions .replay-button { margin-top: 0; }
 .mastered-button { margin-top: 8px; }
 
 @media (max-height: 720px) {

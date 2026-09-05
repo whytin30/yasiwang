@@ -18,13 +18,14 @@ export function renderStudy(container, { word, revealed, index, total }, actions
       <div class="study-toolbar"><button class="icon-button" data-exit aria-label="退出学习">×</button><span>${index + 1} / ${total}</span><span class="toolbar-spacer" aria-hidden="true"></span></div>
       <div class="study-progress"><i style="width:${((index + 1) / total) * 100}%"></i></div>
       ${wordCard}
-      <button class="replay-button" data-replay type="button">🔊 再听一次</button>
-      ${revealed ? `<div class="study-actions"><div class="rating-grid">
+      ${revealed ? `<div class="study-actions">
+          <button class="replay-button" data-replay type="button">🔊 再听一次</button>
+          <div class="rating-grid">
             <button class="rating forgot" data-rating="forgot"><b>忘记</b><span>5 分钟后</span></button>
             <button class="rating fuzzy" data-rating="fuzzy"><b>模糊</b><span>缩短间隔</span></button>
             <button class="rating known" data-rating="known"><b>认识</b><span>进入下一阶段</span></button>
           </div>
-          <button class="danger-button mastered-button" data-exclude type="button">标记为已掌握</button></div>` : ""}
+          <button class="danger-button mastered-button" data-exclude type="button">标记为已掌握</button></div>` : `<button class="replay-button" data-replay type="button">🔊 再听一次</button>`}
     </section>`;
   container.querySelector("[data-exit]").addEventListener("click", actions.exit);
   container.querySelector("[data-replay]").addEventListener("click", actions.replay);

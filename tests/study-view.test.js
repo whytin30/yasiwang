@@ -107,8 +107,12 @@ describe("study view", () => {
     }, { exit() {}, replay() {}, reveal() {}, rate() {}, toggleStar() {}, exclude() {} });
 
     const actions = container.querySelector(".study-actions");
+    const replay = actions?.querySelector("[data-replay]");
+    const ratings = actions?.querySelector(".rating-grid");
+    expect(replay).not.toBeNull();
     expect(actions?.querySelectorAll("[data-rating]")).toHaveLength(3);
     expect(actions?.lastElementChild?.matches("[data-exclude]")).toBe(true);
+    expect(replay.compareDocumentPosition(ratings) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("keeps word-flag controls hidden until the answer is revealed", () => {
