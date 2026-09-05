@@ -32,7 +32,9 @@ export function renderSettings(container, settings, actions, voices = [], audioC
   file.addEventListener("change", () => file.files[0] && actions.importBackup(file.files[0]));
   container.querySelector("[data-clear-audio]").addEventListener("click", actions.clearAudioCache);
   container.querySelector("[data-attributions]").addEventListener("click", actions.openAttributions);
-  container.querySelector("[data-cloud-token]").addEventListener("change", (event) => event.target.value.trim() && actions.saveCloudSync({ token: event.target.value.trim() }));
+  const cloudTokenInput = container.querySelector("[data-cloud-token]");
+  cloudTokenInput.value = cloudSync.token || "";
+  cloudTokenInput.addEventListener("change", (event) => event.target.value.trim() && actions.saveCloudSync({ token: event.target.value.trim() }));
   container.querySelector("[data-cloud-gist]").addEventListener("change", (event) => actions.saveCloudSync({ gistId: event.target.value.trim() }));
   container.querySelector("[data-cloud-auto]").addEventListener("change", (event) => actions.saveCloudSync({ auto: event.target.checked }));
   container.querySelector("[data-cloud-test]").addEventListener("click", actions.testCloudSync);

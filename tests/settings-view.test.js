@@ -2,10 +2,14 @@ import { describe, expect, it } from "vitest";
 import { renderSettings } from "../src/ui/settings-view.js";
 
 function fakeContainer() {
-  const node = { addEventListener() {}, click() {}, files: [] };
+  const nodes = new Map();
   return {
     innerHTML: "",
-    querySelector() { return node; },
+    nodes,
+    querySelector(selector) {
+      if (!nodes.has(selector)) nodes.set(selector, { addEventListener() {}, click() {}, files: [], value: "" });
+      return nodes.get(selector);
+    },
   };
 }
 
@@ -56,5 +60,6 @@ describe("settings view", () => {
     expect(container.innerHTML).toContain("GitHub Gist");
     expect(container.innerHTML).toContain('value="gist-1"');
     expect(container.innerHTML).not.toContain("must-not-render");
+    expect(container.nodes.get("[data-cloud-token]").value).toBe("must-not-render");
   });
 });
