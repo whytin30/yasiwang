@@ -82,4 +82,30 @@ describe("audio service", () => {
     expect(created).toHaveLength(1);
     expect(created[0].play).toHaveBeenCalledTimes(1);
   });
+
+  it("normalizes punctuation that makes phrase pronunciation endpoints fail", async () => {
+    const created = [];
+    function RecordingAudio(url) { FakeAudio.call(this); this.src = url; created.push(this); }
+    const audio = createAudioService({ manifest: { entries: {} }, fallbackSpeech: { speak: vi.fn(), stop: vi.fn() }, AudioCtor: RecordingAudio, cacheStorage: null });
+
+    await audio.play({ id: "phrase", word: "RA(research assistant), full-time" }, { engine: "online", accent: "en-GB" });
+
+    expect(created[0].src).toBe("https://dict.youdao.com/dictvoice?audio=RA%20research%20assistant%20full%20time&type=1");
+  });
+
+  it("falls back immediately when an online preload failed before play", async () => {
+    const created = [];
+    function RecordingAudio(url) { FakeAudio.call(this); this.src = url; created.push(this); }
+    const fallbackSpeech = { speak: vi.fn(), stop: vi.fn() };
+    const audio = createAudioService({ manifest: { entries: {} }, fallbackSpeech, AudioCtor: RecordingAudio, cacheStorage: null });
+    const word = { id: "phrase", word: "unavailable phrase" };
+    const options = { engine: "online", accent: "en-GB" };
+
+    audio.preload(word, options);
+    created[0].error();
+
+    await expect(audio.play(word, options)).resolves.toBe("system");
+    expect(fallbackSpeech.speak).toHaveBeenCalledWith("unavailable phrase", options);
+    expect(created).toHaveLength(1);
+  });
 });

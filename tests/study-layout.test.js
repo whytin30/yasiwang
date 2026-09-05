@@ -7,10 +7,12 @@ describe("compact revealed-card layout", () => {
     const revealedRule = css.match(/\.word-card\.revealed\s*\{([^}]*)\}/)?.[1] ?? "";
     const screenRule = css.match(/\.study-screen\s*\{([^}]*)\}/)?.[1] ?? "";
     const masteredRule = css.match(/\.mastered-button\s*\{([^}]*)\}/)?.[1] ?? "";
+    const actionsRule = css.match(/\.study-actions\s*\{([^}]*)\}/)?.[1] ?? "";
 
     expect(revealedRule).toMatch(/min-height:\s*3[0-6]\dpx/);
     expect(revealedRule).toContain("flex:");
     expect(screenRule).toContain("safe-area-inset-bottom");
-    expect(masteredRule).toContain("margin-top: auto");
+    expect(actionsRule).toContain("margin-top: auto");
+    expect(masteredRule).not.toContain("margin-top: auto");
   });
 });

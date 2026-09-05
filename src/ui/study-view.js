@@ -3,13 +3,11 @@ import { escapeHtml } from "./html.js";
 
 export function renderStudy(container, { word, revealed, index, total }, actions) {
   const model = studyCardModel(word, revealed);
-  const starLabel = word.starred === true ? "★ 已收藏" : "☆ 收藏单词";
+  const starLabel = word.starred === true ? "★" : "☆";
   const starAriaLabel = `${word.starred === true ? "取消收藏" : "收藏"} ${model.word}`;
   const wordCard = revealed ? `<div class="word-card revealed">
-        <div class="answer-word-row">
-          <span class="answer-word">${escapeHtml(model.word)}</span>
-          <button type="button" class="text-button word-star-button" data-star aria-pressed="${word.starred === true}" aria-label="${escapeHtml(starAriaLabel)}">${starLabel}</button>
-        </div>
+        <button type="button" class="text-button word-star-button" data-star aria-pressed="${word.starred === true}" aria-label="${escapeHtml(starAriaLabel)}">${starLabel}</button>
+        <span class="answer-word">${escapeHtml(model.word)}</span>
         ${model.phonetic ? `<span class="answer-phonetic">/${escapeHtml(model.phonetic)}/</span>` : ""}
         <span class="answer-definition">${escapeHtml(model.definition)}</span>
       </div>` : `<button type="button" class="word-card" data-reveal>
@@ -21,12 +19,12 @@ export function renderStudy(container, { word, revealed, index, total }, actions
       <div class="study-progress"><i style="width:${((index + 1) / total) * 100}%"></i></div>
       ${wordCard}
       <button class="replay-button" data-replay type="button">🔊 再听一次</button>
-      ${revealed ? `<div class="rating-grid">
-          <button class="rating forgot" data-rating="forgot"><b>忘记</b><span>5 分钟后</span></button>
-          <button class="rating fuzzy" data-rating="fuzzy"><b>模糊</b><span>缩短间隔</span></button>
-          <button class="rating known" data-rating="known"><b>认识</b><span>进入下一阶段</span></button>
-        </div>
-        <button class="danger-button mastered-button" data-exclude type="button">标记为已掌握</button>` : ""}
+      ${revealed ? `<div class="study-actions"><div class="rating-grid">
+            <button class="rating forgot" data-rating="forgot"><b>忘记</b><span>5 分钟后</span></button>
+            <button class="rating fuzzy" data-rating="fuzzy"><b>模糊</b><span>缩短间隔</span></button>
+            <button class="rating known" data-rating="known"><b>认识</b><span>进入下一阶段</span></button>
+          </div>
+          <button class="danger-button mastered-button" data-exclude type="button">标记为已掌握</button></div>` : ""}
     </section>`;
   container.querySelector("[data-exit]").addEventListener("click", actions.exit);
   container.querySelector("[data-replay]").addEventListener("click", actions.replay);

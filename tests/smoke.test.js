@@ -141,7 +141,7 @@ describe("word flag application wiring", () => {
 
     expect(star.disabled).toBe(false);
     expect(star.getAttribute("aria-pressed")).toBe("false");
-    expect(star.textContent).toContain("收藏单词");
+    expect(star.textContent).toBe("☆");
     expect(root.querySelector("[data-notice]").textContent).toBe("收藏状态未保存，请重试。");
     expect(alert).not.toHaveBeenCalled();
   });

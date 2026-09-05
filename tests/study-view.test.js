@@ -61,7 +61,7 @@ describe("study view", () => {
     });
 
     expect(container.innerHTML).toContain('data-star aria-pressed="true"');
-    expect(container.innerHTML).toContain("\u2605 \u5df2\u6536\u85cf");
+    expect(container.innerHTML).toContain(">\u2605</button>");
     expect(container.innerHTML).toContain("data-exclude");
 
     container.click("[data-star]");
@@ -73,7 +73,7 @@ describe("study view", () => {
     expect(excludeControls).toEqual([container.querySelector("[data-exclude]")]);
   });
 
-  it("places an accessible star beside the revealed English answer without nesting controls", () => {
+  it("places an accessible compact star in the card corner without taking English answer width", () => {
     const container = document.createElement("div");
     renderStudy(container, {
       word: { id: "hotel", word: "hotel", definition: "酒店", phonetic: "həʊˈtel", starred: true },
@@ -85,15 +85,30 @@ describe("study view", () => {
     });
 
     const word = container.querySelector(".answer-word");
-    const answerRow = word.closest(".answer-word-row");
-    const star = answerRow?.querySelector("[data-star]");
+    const star = container.querySelector("[data-star]");
     const card = container.querySelector(".word-card");
     const replay = container.querySelector("[data-replay]");
 
     expect(star?.getAttribute("aria-label")).toBe("取消收藏 hotel");
     expect(star?.getAttribute("aria-pressed")).toBe("true");
+    expect(star?.closest(".word-card")).toBe(card);
+    expect(word.closest(".answer-word-row")).toBeNull();
     expect(container.querySelector("button button")).toBeNull();
     expect(card.compareDocumentPosition(replay) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("groups all three ratings directly above the mastered button at the bottom", () => {
+    const container = document.createElement("div");
+    renderStudy(container, {
+      word: { id: "hotel", word: "hotel", definition: "酒店", starred: false },
+      revealed: true,
+      index: 0,
+      total: 1,
+    }, { exit() {}, replay() {}, reveal() {}, rate() {}, toggleStar() {}, exclude() {} });
+
+    const actions = container.querySelector(".study-actions");
+    expect(actions?.querySelectorAll("[data-rating]")).toHaveLength(3);
+    expect(actions?.lastElementChild?.matches("[data-exclude]")).toBe(true);
   });
 
   it("keeps word-flag controls hidden until the answer is revealed", () => {
