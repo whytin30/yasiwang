@@ -62,4 +62,16 @@ describe("settings view", () => {
     expect(container.innerHTML).not.toContain("must-not-render");
     expect(container.nodes.get("[data-cloud-token]").value).toBe("must-not-render");
   });
+
+  it("offers a separate playback-speed selector for online recordings", () => {
+    const container = fakeContainer();
+    renderSettings(container, { autoplay: true, speechRate: 0.9, voiceId: "", audioEngine: "online", accent: "en-GB", onlinePlaybackRate: 1.5 }, {
+      save() {}, previewVoice() {}, exportBackup() {}, importBackup() {}, clear() {}, clearAudioCache() {}, openAttributions() {},
+      saveCloudSync() {}, testCloudSync() {}, pushCloud() {}, pullCloud() {},
+    });
+
+    expect(container.innerHTML).toContain("真人发音倍速");
+    expect(container.innerHTML).toContain('value="1.5" selected');
+    expect(container.innerHTML).toContain("data-online-rate");
+  });
 });

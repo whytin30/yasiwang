@@ -1,7 +1,7 @@
 import { openDB } from "idb";
 import { rateProgress } from "../domain/scheduler.js";
 
-const DEFAULT_SETTINGS = Object.freeze({ autoplay: true, speechRate: 0.9, voiceId: "", audioEngine: "online", accent: "en-GB" });
+const DEFAULT_SETTINGS = Object.freeze({ autoplay: true, speechRate: 0.9, voiceId: "", audioEngine: "online", accent: "en-GB", onlinePlaybackRate: 1 });
 const DEFAULT_FLAGS = Object.freeze({ starred: false, excluded: false, excludedAt: null });
 const DEFAULT_CLOUD_SYNC = Object.freeze({ token: "", gistId: "", auto: false, lastSyncedAt: 0 });
 

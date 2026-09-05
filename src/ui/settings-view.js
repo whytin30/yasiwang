@@ -11,6 +11,7 @@ export function renderSettings(container, settings, actions, voices = [], audioC
       <label><span><b>自动播放</b><small>进入卡片时播放英语发音</small></span><input type="checkbox" data-autoplay ${settings.autoplay ? "checked" : ""}></label>
       <label><span><b>发音引擎</b><small>在线失败或断网时自动使用系统语音</small></span><select data-engine><option value="online" ${settings.audioEngine === "online" ? "selected" : ""}>在线真人发音</option><option value="system" ${settings.audioEngine === "system" ? "selected" : ""}>系统语音（离线）</option></select></label>
       <label><span><b>在线发音口音</b><small>有道词典真人录音</small></span><select data-accent><option value="en-GB" ${settings.accent === "en-GB" ? "selected" : ""}>英音</option><option value="en-US" ${settings.accent === "en-US" ? "selected" : ""}>美音</option></select></label>
+      <label><span><b>真人发音倍速</b><small>只调整在线或缓存录音</small></span><select data-online-rate><option value="0.8" ${settings.onlinePlaybackRate === 0.8 ? "selected" : ""}>0.8×</option><option value="1" ${settings.onlinePlaybackRate === 1 ? "selected" : ""}>正常 1.0×</option><option value="1.2" ${settings.onlinePlaybackRate === 1.2 ? "selected" : ""}>1.2×</option><option value="1.5" ${settings.onlinePlaybackRate === 1.5 ? "selected" : ""}>1.5×</option></select></label>
       <label><span><b>发音速度</b><small>当前 ${settings.speechRate.toFixed(1)}×</small></span><input type="range" min="0.6" max="1.2" step="0.1" value="${settings.speechRate}" data-rate></label>
       <label class="voice-row"><span><b>发音音色</b><small>${voices.length ? `本机可用 ${voices.length} 种英语音色` : "使用本机自动音色"}</small></span><select data-voice><option value="" ${settings.voiceId ? "" : "selected"}>自动选择（优先高清女声）</option>${voiceOptions}</select></label>
       <button class="secondary-button voice-preview" data-preview type="button">🔊 试听当前音色</button>
@@ -22,6 +23,7 @@ export function renderSettings(container, settings, actions, voices = [], audioC
   container.querySelector("[data-autoplay]").addEventListener("change", (event) => actions.save({ autoplay: event.target.checked }));
   container.querySelector("[data-engine]").addEventListener("change", (event) => actions.save({ audioEngine: event.target.value }));
   container.querySelector("[data-accent]").addEventListener("change", (event) => actions.save({ accent: event.target.value }));
+  container.querySelector("[data-online-rate]").addEventListener("change", (event) => actions.save({ onlinePlaybackRate: Number(event.target.value) }));
   container.querySelector("[data-rate]").addEventListener("change", (event) => actions.save({ speechRate: Number(event.target.value) }));
   const voiceSelect = container.querySelector("[data-voice]");
   voiceSelect.addEventListener("change", (event) => actions.save({ voiceId: event.target.value }));

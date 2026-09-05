@@ -71,12 +71,13 @@ h2 { margin-bottom: 8px; font-family: Georgia, "Songti SC", serif; font-size: 27
 .study-mode { padding-bottom: env(safe-area-inset-bottom); background: #123c4a; }
 .study-mode .topbar, .study-mode .bottom-nav { display: none; }
 .study-mode .page { min-height: 100dvh; padding-top: calc(18px + env(safe-area-inset-top)); }
-.study-screen { display: flex; flex-direction: column; min-height: calc(100dvh - 36px - env(safe-area-inset-top)); }
+.study-screen { display: flex; flex-direction: column; min-height: calc(100dvh - 36px - env(safe-area-inset-top)); padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
 .study-toolbar { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; color: #d5e4df; text-align: center; }
 .study-toolbar .icon-button { color: #fff; font-size: 22px; }
 .toolbar-spacer { width: 44px; }
 .study-progress { margin: 10px 0 22px; background: #2b5961; }
 .word-card { flex: 1; display: flex; min-height: 390px; flex-direction: column; align-items: center; justify-content: center; gap: 15px; padding: 28px; color: #153942; background: #f9faf4; border: 0; border-radius: 28px; box-shadow: 0 20px 50px rgba(3, 29, 35, .22); }
+.word-card.revealed { flex: 0 1 310px; min-height: 260px; gap: 10px; padding: 20px; }
 .word-card:disabled { opacity: 1; }
 .sound-orbit { display: grid; width: 90px; height: 90px; place-items: center; color: #fff; background: #176b65; border: 13px solid #d7ebe4; border-radius: 50%; font-size: 30px; }
 .listen-label { font-family: Georgia, "Songti SC", serif; font-size: 27px; }
@@ -94,6 +95,15 @@ h2 { margin-bottom: 8px; font-family: Georgia, "Songti SC", serif; font-size: 27
 .rating.known { color: #155e55; background: #d8ebe4; }
 .word-star-button { flex: 0 0 auto; padding: 8px 10px; color: #176b65; background: #e5f0ec; font-size: 12px; }
 .mastered-button { margin-top: 10px; }
+
+@media (max-height: 720px) {
+  .study-progress { margin: 6px 0 12px; }
+  .word-card.revealed { flex-basis: 240px; min-height: 220px; padding: 16px; }
+  .replay-button { min-height: 48px; margin-top: 9px; }
+  .rating-grid { margin-top: 8px; }
+  .rating { min-height: 58px; }
+  .mastered-button { min-height: 42px; margin-top: 7px; }
+}
 
 .collection-search { width: 100%; margin: -1px 0 16px; padding: 14px; color: #173b42; background: #f5f8f5; border: 1px solid #cbdad4; border-radius: 13px; }
 .collection-list { display: grid; gap: 10px; }

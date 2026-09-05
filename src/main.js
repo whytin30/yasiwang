@@ -201,7 +201,7 @@ export async function bootstrap(root, {
       const audioCacheStats = await reconcileAudioCache(globalThis.caches, audioCacheStore);
       renderSettings(page, settings, {
         async save(patch) { settings = await store.saveSettings(patch); scheduleCloudBackup(); renderCurrentRoute(); },
-        previewVoice(voiceId) { audio.play({ id: "__preview", word: "vocabulary" }, { rate: settings.speechRate, voiceId, engine: settings.audioEngine, accent: settings.accent }); },
+        previewVoice(voiceId) { audio.play({ id: "__preview", word: "vocabulary" }, { rate: settings.speechRate, voiceId, engine: settings.audioEngine, accent: settings.accent, playbackRate: settings.onlinePlaybackRate }); },
         async clearAudioCache() { if (!dialogs.confirm("清理已缓存的词典发音？学习记录不会删除。")) return; await clearAudioCache(globalThis.caches, audioCacheStore); renderCurrentRoute(); },
         openAttributions() { settingsSubview = "attributions"; collectionQuery = ""; renderCurrentRoute(); },
         async exportBackup() {
@@ -311,7 +311,7 @@ export async function bootstrap(root, {
     const word = { ...catalogData.words[wordId], ...wordFlags[wordId] };
     renderStudy(page, { word, revealed: session.revealed, index: session.index, total: session.ids.length }, {
       exit() { if (study?.cardToken === cardToken) setRoute(currentRoute); },
-      replay() { audio.play(word, { rate: settings.speechRate, voiceId: settings.voiceId, engine: settings.audioEngine, accent: settings.accent }); },
+      replay() { audio.play(word, { rate: settings.speechRate, voiceId: settings.voiceId, engine: settings.audioEngine, accent: settings.accent, playbackRate: settings.onlinePlaybackRate }); },
       reveal() {
         if (study?.cardToken !== cardToken) return;
         study.revealed = true;
@@ -328,7 +328,11 @@ export async function bootstrap(root, {
       },
     });
     terminalStudy.afterRender(cardToken);
-    if (shouldSpeak && settings.autoplay) audio.play(word, { rate: settings.speechRate, voiceId: settings.voiceId, engine: settings.audioEngine, accent: settings.accent });
+    const playbackOptions = { rate: settings.speechRate, voiceId: settings.voiceId, engine: settings.audioEngine, accent: settings.accent, playbackRate: settings.onlinePlaybackRate };
+    audio.preload?.(word, playbackOptions);
+    const nextWordId = session.ids[session.index + 1];
+    if (nextWordId) audio.preload?.(catalogData.words[nextWordId], playbackOptions);
+    if (shouldSpeak && settings.autoplay) audio.play(word, playbackOptions);
   }
 
   root.querySelectorAll("[data-route]").forEach((button) => button.addEventListener("click", () => setRoute(button.dataset.route)));

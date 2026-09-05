@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createAudioService } from "../src/services/audio-service.js";
 
-function FakeAudio() { this.addEventListener = (name, callback) => { this[name] = callback; }; this.pause = vi.fn(); this.play = vi.fn().mockResolvedValue(); }
+function FakeAudio() { this.addEventListener = (name, callback) => { this[name] = callback; }; this.pause = vi.fn(); this.load = vi.fn(); this.play = vi.fn().mockResolvedValue(); }
 describe("audio service", () => {
   it("uses dictionary audio when a manifest entry plays", async () => {
     const fallbackSpeech = { speak: vi.fn(), stop: vi.fn() };
@@ -39,9 +39,10 @@ describe("audio service", () => {
     const fallbackSpeech = { speak: vi.fn(), stop: vi.fn() };
     const audio = createAudioService({ manifest: { entries: {} }, fallbackSpeech, AudioCtor: RecordingAudio, cacheStorage: null });
 
-    await expect(audio.play({ id: "hello", word: "hello world" }, { engine: "online", accent: "en-GB" })).resolves.toBe("online");
+    await expect(audio.play({ id: "hello", word: "hello world" }, { engine: "online", accent: "en-GB", playbackRate: 1.5 })).resolves.toBe("online");
 
     expect(created[0].src).toBe("https://dict.youdao.com/dictvoice?audio=hello%20world&type=1");
+    expect(created[0].playbackRate).toBe(1.5);
     expect(fallbackSpeech.speak).not.toHaveBeenCalled();
   });
 
@@ -63,5 +64,22 @@ describe("audio service", () => {
     await expect(audio.play({ id: "hotel", word: "hotel" }, { engine: "system" })).resolves.toBe("system");
 
     expect(AudioCtor).not.toHaveBeenCalled();
+  });
+
+  it("preloads a pending online recording and reuses that exact audio object on play", async () => {
+    const created = [];
+    function RecordingAudio(url) { FakeAudio.call(this); this.src = url; created.push(this); }
+    const audio = createAudioService({ manifest: { entries: {} }, fallbackSpeech: { speak: vi.fn(), stop: vi.fn() }, AudioCtor: RecordingAudio, cacheStorage: null });
+    const word = { id: "hotel", word: "hotel" };
+    const options = { engine: "online", accent: "en-GB", playbackRate: 1.2 };
+
+    expect(audio.preload(word, options)).toBe(true);
+    expect(created).toHaveLength(1);
+    expect(created[0].preload).toBe("auto");
+    expect(created[0].load).toHaveBeenCalledTimes(1);
+
+    await expect(audio.play(word, options)).resolves.toBe("online");
+    expect(created).toHaveLength(1);
+    expect(created[0].play).toHaveBeenCalledTimes(1);
   });
 });
