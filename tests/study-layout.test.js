@@ -6,9 +6,11 @@ describe("compact revealed-card layout", () => {
     const css = await readFile(new URL("../src/styles.css", import.meta.url), "utf8");
     const revealedRule = css.match(/\.word-card\.revealed\s*\{([^}]*)\}/)?.[1] ?? "";
     const screenRule = css.match(/\.study-screen\s*\{([^}]*)\}/)?.[1] ?? "";
+    const masteredRule = css.match(/\.mastered-button\s*\{([^}]*)\}/)?.[1] ?? "";
 
-    expect(revealedRule).toMatch(/min-height:\s*(?:2\d\d|3[0-2]\d)px/);
+    expect(revealedRule).toMatch(/min-height:\s*3[0-6]\dpx/);
     expect(revealedRule).toContain("flex:");
     expect(screenRule).toContain("safe-area-inset-bottom");
+    expect(masteredRule).toContain("margin-top: auto");
   });
 });
