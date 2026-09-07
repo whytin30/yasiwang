@@ -11,9 +11,10 @@ describe("compact revealed-card layout", () => {
     const answerRule = css.match(/\.answer-word\s*\{([^}]*)\}/)?.[1] ?? "";
 
     expect(revealedRule).toMatch(/min-height:\s*3[0-6]\dpx/);
-    expect(revealedRule).toContain("flex:");
+    expect(revealedRule).toContain("flex: 1");
     expect(screenRule).toContain("safe-area-inset-bottom");
-    expect(actionsRule).toContain("margin-top: auto");
+    expect(actionsRule).toContain("margin-top: 8px");
+    expect(actionsRule).not.toContain("margin-top: auto");
     expect(masteredRule).not.toContain("margin-top: auto");
     expect(answerRule).toContain("68px");
   });

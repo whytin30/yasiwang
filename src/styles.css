@@ -77,7 +77,7 @@ h2 { margin-bottom: 8px; font-family: Georgia, "Songti SC", serif; font-size: 27
 .toolbar-spacer { width: 44px; }
 .study-progress { margin: 10px 0 22px; background: #2b5961; }
 .word-card { flex: 1; display: flex; min-height: 390px; flex-direction: column; align-items: center; justify-content: center; gap: 15px; padding: 28px; color: #153942; background: #f9faf4; border: 0; border-radius: 28px; box-shadow: 0 20px 50px rgba(3, 29, 35, .22); }
-.word-card.revealed { position: relative; flex: 0 1 360px; min-height: 330px; gap: 13px; padding: 24px; }
+.word-card.revealed { position: relative; flex: 1 1 auto; min-height: 330px; gap: 13px; padding: 24px; }
 .word-card:disabled { opacity: 1; }
 .sound-orbit { display: grid; width: 90px; height: 90px; place-items: center; color: #fff; background: #176b65; border: 13px solid #d7ebe4; border-radius: 50%; font-size: 30px; }
 .listen-label { font-family: Georgia, "Songti SC", serif; font-size: 27px; }
@@ -93,13 +93,13 @@ h2 { margin-bottom: 8px; font-family: Georgia, "Songti SC", serif; font-size: 27
 .rating.fuzzy { color: #875f21; background: #f4e6c8; }
 .rating.known { color: #155e55; background: #d8ebe4; }
 .word-star-button { position: absolute; top: 11px; right: 11px; width: 44px; padding: 4px; color: #176b65; background: #e5f0ec; font-size: 22px; }
-.study-actions { flex: 0 0 auto; margin-top: auto; }
+.study-actions { flex: 0 0 auto; margin-top: 8px; }
 .study-actions .replay-button { margin-top: 0; }
 .mastered-button { margin-top: 8px; }
 
 @media (max-height: 720px) {
   .study-progress { margin: 6px 0 12px; }
-  .word-card.revealed { flex-basis: 320px; min-height: 300px; padding: 20px; }
+  .word-card.revealed { flex: 1 1 auto; min-height: 330px; padding: 20px; }
   .replay-button { min-height: 48px; margin-top: 9px; }
   .rating-grid { margin-top: 8px; }
   .rating { min-height: 58px; }
