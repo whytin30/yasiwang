@@ -127,4 +127,17 @@ describe("study view", () => {
     expect(container.innerHTML).not.toContain("data-star");
     expect(container.innerHTML).not.toContain("data-exclude");
   });
+
+  it("shows the word's cumulative error count after reveal", () => {
+    const container = fakeContainer();
+    renderStudy(container, {
+      word: { id: "hotel", word: "hotel", definition: "酒店", errorCount: 4 },
+      revealed: true,
+      index: 0,
+      total: 1,
+    }, { exit() {}, replay() {}, reveal() {}, rate() {}, toggleStar() {}, exclude() {} });
+
+    expect(container.innerHTML).toContain('class="answer-error-count"');
+    expect(container.innerHTML).toContain("累计错误 4 次");
+  });
 });

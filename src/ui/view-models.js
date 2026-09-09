@@ -1,16 +1,24 @@
 import { isDue } from "../domain/scheduler.js";
 import { isActiveWord } from "../domain/session-builder.js";
 
+function cumulativeErrorCount(progress) {
+  return (progress?.fuzzyCount ?? 0) + (progress?.forgotCount ?? 0);
+}
+
 export function summarizeLists(catalog, progressById, wordFlagsById = {}, now = Date.now()) {
   return catalog.lists.map((list) => {
     const scopeIds = list.wordIds.filter((id) => isActiveWord(id, wordFlagsById));
     const records = scopeIds.map((id) => progressById[id]);
     const learned = records.filter(Boolean).length;
+    const wrongIds = scopeIds.filter((id) => progressById[id]?.wrong === true);
     return {
       ...list,
       total: scopeIds.length,
       learned,
       due: records.filter((record) => isDue(record, now)).length,
+      wrong: wrongIds.length,
+      wrongIds,
+      errorCount: list.wordIds.reduce((total, id) => total + cumulativeErrorCount(progressById[id]), 0),
       completion: scopeIds.length ? Math.round((learned / scopeIds.length) * 100) : 0,
     };
   });
@@ -34,6 +42,7 @@ export function buildWrongRows(catalog, progressById, wordFlagsById = {}, now = 
       id,
       nextReviewAt: progress.nextReviewAt,
       due: isDue(progress, now),
+      errorCount: cumulativeErrorCount(progress),
     }))
     .filter((row) => row.word)
     .sort((a, b) => Number(b.due) - Number(a.due) || a.word.localeCompare(b.word));

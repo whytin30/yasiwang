@@ -85,6 +85,7 @@ h2 { margin-bottom: 8px; font-family: Georgia, "Songti SC", serif; font-size: 27
 .answer-word { overflow-wrap: anywhere; font-family: Georgia, serif; font-size: clamp(42px, 13vw, 68px); font-weight: 700; }
 .answer-phonetic { color: #52736f; font-size: 18px; }
 .answer-definition { font-size: 22px; text-align: center; }
+.answer-error-count { padding: 5px 10px; color: #7b6251; background: #f3e7d7; border-radius: 99px; font-size: 12px; font-weight: 700; }
 .replay-button { width: 100%; min-height: 54px; margin-top: 14px; color: #fff; background: #245c62; border: 1px solid #5d8583; border-radius: 16px; font-weight: 700; }
 .rating-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; margin-top: 12px; }
 .rating { display: flex; min-height: 68px; flex-direction: column; align-items: center; justify-content: center; border: 0; border-radius: 15px; }

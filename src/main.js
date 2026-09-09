@@ -179,6 +179,7 @@ export async function bootstrap(root, {
         openStarred() { selectedListId = null; librarySubview = "starred"; collectionQuery = ""; renderCurrentRoute(); },
         openMastered() { selectedListId = null; librarySubview = "mastered"; collectionQuery = ""; renderCurrentRoute(); },
         startList(id, newCount) { beginStudy(buildSession({ catalog: catalogData, progressById: progress, wordFlagsById: wordFlags, listId: id, newCount })); },
+        startListWrong(ids) { beginStudy(ids); },
         startGlobal() { beginStudy(buildSession({ catalog: catalogData, progressById: progress, wordFlagsById: wordFlags, listId: null })); },
       });
     } else if (currentRoute === "wrong") {
@@ -308,7 +309,12 @@ export async function bootstrap(root, {
     if (!session) return;
     const cardToken = session.cardToken;
     const wordId = session.ids[session.index];
-    const word = { ...catalogData.words[wordId], ...wordFlags[wordId] };
+    const wordProgress = progress[wordId];
+    const word = {
+      ...catalogData.words[wordId],
+      ...wordFlags[wordId],
+      errorCount: (wordProgress?.fuzzyCount ?? 0) + (wordProgress?.forgotCount ?? 0),
+    };
     renderStudy(page, { word, revealed: session.revealed, index: session.index, total: session.ids.length }, {
       exit() { if (study?.cardToken === cardToken) setRoute(currentRoute); },
       replay() { audio.play(word, { rate: settings.speechRate, voiceId: settings.voiceId, engine: settings.audioEngine, accent: settings.accent, playbackRate: settings.onlinePlaybackRate }); },

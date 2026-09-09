@@ -1,3 +1,5 @@
+// @vitest-environment happy-dom
+
 import { describe, expect, it } from "vitest";
 import { renderLibrary } from "../src/ui/library-view.js";
 
@@ -74,5 +76,38 @@ describe("library view", () => {
 
     expect(container.innerHTML).toContain("<small>1 个单词</small>");
     expect(container.innerHTML).toContain("<small>0 个单词</small>");
+  });
+
+  it("shows per-list error statistics and starts all current wrong words in the selected list", () => {
+    const container = document.createElement("div");
+    const practiced = [];
+    renderLibrary(container, {
+      catalog: {
+        lists: [{ id: "list", name: "List", wordIds: ["due", "later", "mastered"] }],
+        words: {
+          due: { id: "due", word: "hotel" },
+          later: { id: "later", word: "museum" },
+          mastered: { id: "mastered", word: "town" },
+        },
+      },
+      progress: {
+        due: { wrong: true, nextReviewAt: 0, fuzzyCount: 1, forgotCount: 2 },
+        later: { wrong: true, nextReviewAt: 999, fuzzyCount: 2, forgotCount: 0 },
+        mastered: { wrong: true, nextReviewAt: 0, fuzzyCount: 0, forgotCount: 4 },
+      },
+      wordFlags: { mastered: { excluded: true } },
+      selectedListId: "list",
+      now: 1,
+    }, {
+      closeList() {}, startList() {}, startGlobal() {}, openList() {},
+      startListWrong(ids) { practiced.push(ids); },
+    });
+
+    expect(container.textContent).toContain("当前错词 2");
+    expect(container.textContent).toContain("累计错误 9 次");
+    const button = container.querySelector("[data-start-wrong]");
+    expect(button?.textContent).toContain("练习本 List 错词 (2)");
+    button.click();
+    expect(practiced).toEqual([["due", "later"]]);
   });
 });

@@ -10,6 +10,7 @@ export function renderStudy(container, { word, revealed, index, total }, actions
         <span class="answer-word">${escapeHtml(model.word)}</span>
         ${model.phonetic ? `<span class="answer-phonetic">/${escapeHtml(model.phonetic)}/</span>` : ""}
         <span class="answer-definition">${escapeHtml(model.definition)}</span>
+        <span class="answer-error-count">累计错误 ${word.errorCount ?? 0} 次</span>
       </div>` : `<button type="button" class="word-card" data-reveal>
         <span class="sound-orbit">◉</span><span class="listen-label">先听发音</span><span class="tap-label">点击卡片查看答案</span>
       </button>`;

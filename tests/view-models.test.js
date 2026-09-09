@@ -21,8 +21,8 @@ const catalog = {
   },
 };
 const progress = {
-  a: { stage: 2, wrong: true, nextReviewAt: now - 1 },
-  b: { stage: 1, wrong: false, nextReviewAt: now + 1 },
+  a: { stage: 2, wrong: true, nextReviewAt: now - 1, fuzzyCount: 2, forgotCount: 3 },
+  b: { stage: 1, wrong: false, nextReviewAt: now + 1, fuzzyCount: 1, forgotCount: 0 },
 };
 
 describe("view models", () => {
@@ -42,14 +42,21 @@ describe("view models", () => {
 
   it("builds one global wrong row with all source lists", () => {
     expect(buildWrongRows(catalog, progress, undefined, now)).toEqual([
-      expect.objectContaining({ id: "a", word: "hotel", listIds: ["3.2"], due: true }),
+      expect.objectContaining({ id: "a", word: "hotel", listIds: ["3.2"], due: true, errorCount: 5 }),
+    ]);
+  });
+
+  it("summarizes current wrong words and lifetime error counts for each list", () => {
+    expect(summarizeLists(catalog, progress, undefined, now)).toEqual([
+      expect.objectContaining({ id: "3.2", wrong: 1, errorCount: 6, wrongIds: ["a"] }),
+      expect.objectContaining({ id: "3.3-1", wrong: 0, errorCount: 1, wrongIds: [] }),
     ]);
   });
 
   it("removes mastered words from due and wrong collection counts", () => {
     const wordFlagsById = { a: { starred: true, excluded: true } };
 
-    expect(summarizeLists(catalog, progress, wordFlagsById, now)[0]).toMatchObject({ due: 0 });
+    expect(summarizeLists(catalog, progress, wordFlagsById, now)[0]).toMatchObject({ due: 0, wrong: 0, wrongIds: [], errorCount: 6 });
     expect(buildWrongRows(catalog, progress, wordFlagsById, now)).toEqual([]);
   });
 

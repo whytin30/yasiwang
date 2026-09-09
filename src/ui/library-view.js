@@ -19,18 +19,20 @@ export function renderLibrary(container, { catalog, progress, wordFlags = {}, se
       <button class="text-button back-button" data-back>← 全部词库</button>
       <section class="list-detail panel">
         <p class="eyebrow dark">SELECTED LIST</p><h2>${selected.name}</h2>
-        <div class="metric-row"><span><b>${selected.total}</b> 单词</span><span><b>${selected.learned}</b> 已学习</span><span><b>${selected.due}</b> 待复习</span></div>
+        <div class="metric-row"><span><b>${selected.total}</b> 单词</span><span><b>${selected.learned}</b> 已学习</span><span><b>${selected.due}</b> 待复习</span><span>当前错词 <b>${selected.wrong}</b></span><span>累计错误 <b>${selected.errorCount}</b> 次</span></div>
         <div class="progress-track"><i style="width:${selected.completion}%"></i></div>
         <label class="field-label" for="new-count">本次新增单词</label>
         <input id="new-count" class="number-input" type="number" min="0" max="${remaining}" value="${Math.min(20, remaining)}" inputmode="numeric" />
         <p class="hint">到期的 ${selected.due} 个复习词会优先加入。剩余新词 ${remaining} 个。</p>
         <button class="primary-button" data-start-list>开始学习</button>
+        <button class="secondary-button" data-start-wrong ${selected.wrong ? "" : "disabled"}>练习本 List 错词 (${selected.wrong})</button>
       </section>`;
     container.querySelector("[data-back]").addEventListener("click", actions.closeList);
     container.querySelector("[data-start-list]").addEventListener("click", () => {
       const input = container.querySelector("#new-count");
       actions.startList(selected.id, Math.max(0, Math.min(remaining, Math.trunc(Number(input.value) || 0))));
     });
+    container.querySelector("[data-start-wrong]").addEventListener("click", () => actions.startListWrong(selected.wrongIds));
     return;
   }
 
@@ -50,7 +52,7 @@ export function renderLibrary(container, { catalog, progress, wordFlags = {}, se
       ${summaries.map((list) => `
         <button class="list-card" data-list="${list.id}">
           <span class="list-number">${list.name}</span><span class="chevron">↗</span>
-          <span class="list-meta">${list.learned} / ${list.total} 已学习${list.due ? ` · ${list.due} 到期` : ""}</span>
+          <span class="list-meta">${list.learned} / ${list.total} 已学习${list.due ? ` · ${list.due} 到期` : ""} · 当前错词 ${list.wrong} · 累计错误 ${list.errorCount} 次</span>
           <span class="progress-track"><i style="width:${list.completion}%"></i></span>
         </button>`).join("")}
     </section>`;
